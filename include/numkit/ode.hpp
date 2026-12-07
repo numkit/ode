@@ -56,7 +56,7 @@ NUMKIT_ODE_API void install(PluginContext &ctx);
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @return      Populated struct containing canonical ODE option fields.
 /// @throws numkit::Error  `numkit:odeset:badArg`, `numkit:odeset:badName`, or `numkit:odeset:unpaired`.
-NUMKIT_ODE_API Value odeset(keel::ArrayRef<Value> args = {}, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_ODE_API Value odeset(keel::ArrayRef<Value> args = {}, keel::Allocator *mr = nullptr);
 
 /// @brief Query a field from an ODE options structure with fallback default.
 ///
@@ -71,7 +71,7 @@ NUMKIT_ODE_API Value odeset(keel::ArrayRef<Value> args = {}, keel::Allocator *mr
 /// @return           Resolved field value or \p default_v.
 /// @throws numkit::Error  `numkit:odeget:notStruct`, `numkit:odeget:mustBeTextScalar`,
 ///                        `numkit:odeget:invalidName`, or `numkit:odeget:ambiguousName`.
-NUMKIT_ODE_API Value odeget(const Value &opts,
+[[nodiscard]] NUMKIT_ODE_API Value odeget(const Value &opts,
                             const Value &name,
                             const Value &default_v = Value(),
                             keel::Allocator *mr = nullptr);
@@ -88,11 +88,11 @@ NUMKIT_ODE_API Value odeget(const Value &opts,
 /// estimation and default dense-output refinement `Refine = 4`. Two outputs yield column vector
 /// `t` (`M x 1`) and solution matrix `y` (`M x D`); one output populates `outs[0]` with `t`.
 ///
-/// @param outs   Output span receiving `[t]` (`outs.size() == 1`) or `[t, y]` (`outs.size() == 2`).
 /// @param rhs    Right-hand side callback accepting `[t, y]` and writing `dydt` into `outs[0]`.
 /// @param tspan  Integration interval `[t0, tf]` or monotonic grid `[t0, ..., tf]` (finite).
 /// @param y0     Initial state vector of length `D`.
 /// @param opts   Optional solver configuration struct from @ref odeset.
+/// @param outs   Output span receiving `[t]` (`outs.size() == 1`) or `[t, y]` (`outs.size() == 2`).
 /// @param mr     Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  On invalid `tspan`, mismatched `AbsTol`/`rhs` size, or step/tolerance failure.
 NUMKIT_ODE_API void ode45(FnHandle rhs,
@@ -169,11 +169,11 @@ requires (N >= 1u && N <= 2u)
 /// Bogacki-Shampine Runge-Kutta steps with embedded 2nd-order error estimation, FSAL evaluation,
 /// and default `Refine = 1`.
 ///
-/// @param outs   Output span receiving `[t]` or `[t, y]`.
 /// @param rhs    Right-hand side callback accepting `[t, y]` and writing `dydt` into `outs[0]`.
 /// @param tspan  Monotonic finite integration interval or output grid.
 /// @param y0     Initial state vector of length `D`.
 /// @param opts   Optional solver configuration struct from @ref odeset.
+/// @param outs   Output span receiving `[t]` or `[t, y]`.
 /// @param mr     Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  On invalid `tspan`, mismatched `AbsTol`/`rhs` size, or step/tolerance failure.
 NUMKIT_ODE_API void ode23(FnHandle rhs,
