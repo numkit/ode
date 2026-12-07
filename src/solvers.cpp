@@ -73,22 +73,21 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
 
     keel::Array<keel::f64> ts(nspan, mr);
     tspan.copyAsDouble(ts.data());
-    for (keel::usize i = 0; i < nspan; ++i) {
-        if (!keel::is_finite(ts[i])) {
-            throw Error(keel::format("{}: tspan elements must be finite", solver),
-                        0, 0, solver, "", keel::format("numkit:{}:tspanShort", solver));
-        }
-    }
-    if (ts[nspan - 1] == ts[0]) {
+    switch (stem::ode::validate_tspan(keel::ArrayRef<keel::f64>(ts.data(), nspan))) {
+    case stem::ode::TspanIssue::Ok:
+        break;
+    case stem::ode::TspanIssue::TooShort:
+        throw Error(keel::format("{}: tspan must have at least 2 elements", solver),
+                    0, 0, solver, "", keel::format("numkit:{}:tspanShort", solver));
+    case stem::ode::TspanIssue::NonFinite:
+        throw Error(keel::format("{}: tspan elements must be finite", solver),
+                    0, 0, solver, "", keel::format("numkit:{}:tspanShort", solver));
+    case stem::ode::TspanIssue::ZeroSpan:
         throw Error(keel::format("{}: tspan(end) must differ from tspan(1)", solver),
                     0, 0, solver, "", keel::format("numkit:{}:tspanDegenerate", solver));
-    }
-    const keel::f64 dir = (ts[nspan - 1] > ts[0]) ? 1.0 : -1.0;
-    for (keel::usize i = 1; i < nspan; ++i) {
-        if (!(dir * (ts[i] - ts[i - 1]) > 0.0)) {
-            throw Error(keel::format("{}: tspan must be strictly monotonic", solver),
-                        0, 0, solver, "", keel::format("numkit:{}:tspanMono", solver));
-        }
+    case stem::ode::TspanIssue::NonMonotonic:
+        throw Error(keel::format("{}: tspan must be strictly monotonic", solver),
+                    0, 0, solver, "", keel::format("numkit:{}:tspanMono", solver));
     }
 
     const keel::usize d = y0.numel();
