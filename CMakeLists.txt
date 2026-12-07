@@ -5,6 +5,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+option(NUMKIT_ODE_BUILD_TESTS "Build numkit_ode C++ unit tests" ON)
+
 include(FetchContent)
 
 if(NOT TARGET numkit_value)
@@ -17,6 +19,19 @@ if(NOT TARGET numkit_value)
             GIT_TAG main
         )
         FetchContent_MakeAvailable(numkit_value)
+    endif()
+endif()
+
+if(NOT TARGET numkit_sys)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../sys/CMakeLists.txt")
+        add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../sys" _deps/numkit_sys)
+    else()
+        FetchContent_Declare(
+            numkit_sys
+            GIT_REPOSITORY https://github.com/numkit/sys.git
+            GIT_TAG main
+        )
+        FetchContent_MakeAvailable(numkit_sys)
     endif()
 endif()
 
@@ -41,10 +56,12 @@ endif()
 
 add_library(numkit_ode STATIC
     src/options.cpp
-    src/ode23.cpp
-    src/ode45.cpp
+    src/solvers.cpp
+    src/module.cpp
 )
 add_library(numkit::ode ALIAS numkit_ode)
+
+target_compile_definitions(numkit_ode PUBLIC NUMKIT_ODE_STATIC=1)
 
 target_include_directories(numkit_ode
     PUBLIC
@@ -54,10 +71,36 @@ target_include_directories(numkit_ode
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(numkit_ode PUBLIC numkit_value stem::ode)
+target_link_libraries(numkit_ode
+    PUBLIC  numkit_value stem::ode
+    PRIVATE numkit_sys
+)
 
 if(MSVC)
     target_compile_options(numkit_ode PRIVATE /W4 /MP /bigobj)
 else()
     target_compile_options(numkit_ode PRIVATE -Wall -Wextra -fPIC)
+endif()
+
+if(NUMKIT_ODE_BUILD_TESTS AND NUMKIT_BUILD_TESTS)
+    enable_testing()
+    if(NOT TARGET GTest::gtest_main)
+        set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+        set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+        set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(
+            googletest
+            GIT_REPOSITORY https://github.com/google/googletest.git
+            GIT_TAG v1.14.0
+            GIT_SHALLOW TRUE
+        )
+        FetchContent_MakeAvailable(googletest)
+    endif()
+
+    add_executable(numkit_ode_test tests/cpp_api_test.cpp)
+    target_link_libraries(numkit_ode_test PRIVATE numkit_ode numkit_sys GTest::gtest_main)
+    if(MSVC)
+        target_compile_options(numkit_ode_test PRIVATE /W4 /MP /bigobj)
+    endif()
+    add_test(NAME numkit_ode_test COMMAND numkit_ode_test)
 endif()

@@ -1,56 +1,44 @@
-// toolboxes/ode/src/ode_detail.hpp
-//
-// Private (src-only) helpers shared by the explicit Runge-Kutta integrators
-// ode45 (Dormand-Prince 5(4)) and ode23 (Bogacki-Shampine 3(2)): the options
-// struct, its parser, and the FnHandle <-> stem::ode adapter.
-#pragma once
-
-#include <keel/array.h>
 #include <keel/algo.h>
+#include <keel/array.h>
 #include <keel/core.h>
 #include <keel/format.h>
 #include <keel/math.h>
 #include <keel/memory.h>
-#include <stem/ode.h>
 #include <keel/ref.h>
 #include <keel/static_array.h>
-#include <numkit/value/error.hpp>
-#include <numkit/value/fn_handle.hpp>
-#include <numkit/value/value.hpp>
+#include <stem/ode.h>
 
-#include <keel/tuple.h>
+#include <numkit/ode.hpp>
+#include <numkit/sys/plugin.hpp>
+#include <numkit/value/error.hpp>
 
 namespace numkit::ode {
 
-// Solver options shared by ode45 / ode23. All defaults are common EXCEPT
-// `refine` (ode45 -> 4, ode23 -> 1), which the caller supplies to read_opts.
+namespace {
+
 struct OdeOpts {
     keel::f64              rel_tol      = 1e-3;
     keel::Array<keel::f64> abs_tol      = keel::Array<keel::f64>(1, 1e-6, nullptr);
     keel::f64              max_step     = keel::Limits<keel::f64>::infinity();
     keel::f64              initial_step = 0.0;
-    keel::i32                 refine       = 4;
-    bool                norm_control = false;
-    bool                stats        = false;
+    keel::i32              refine       = 4;
 };
 
-// Parse the options struct. `refine_default` is the solver's default Refine
-// (ode45 -> 4, ode23 -> 1); an explicit opts.Refine field overrides it.
-inline OdeOpts read_opts(const Value &opts, keel::i32 refine_default)
+OdeOpts readOpts(const Value &opts, keel::i32 refine_default)
 {
     OdeOpts o;
     o.refine = refine_default;
     if (opts.isEmpty() || !opts.isStruct()) return o;
-    auto get_double = [&](const char *name, keel::f64 def) -> keel::f64 {
+    auto getDouble = [&](const char *name, keel::f64 def) -> keel::f64 {
         if (opts.hasField(name)) {
             const Value &v = opts.field(name);
             if (!v.isEmpty()) return v.toScalar();
         }
         return def;
     };
-    o.rel_tol      = get_double("RelTol", 1e-3);
-    o.max_step     = get_double("MaxStep", keel::Limits<keel::f64>::infinity());
-    o.initial_step = get_double("InitialStep", 0.0);
+    o.rel_tol      = getDouble("RelTol", 1e-3);
+    o.max_step     = getDouble("MaxStep", keel::Limits<keel::f64>::infinity());
+    o.initial_step = getDouble("InitialStep", 0.0);
     if (opts.hasField("Refine")) {
         const Value &v = opts.field("Refine");
         if (!v.isEmpty()) {
@@ -58,71 +46,60 @@ inline OdeOpts read_opts(const Value &opts, keel::i32 refine_default)
             o.refine = (r >= 1.0) ? keel::as<keel::i32>(r) : 1;
         }
     }
-    if (opts.hasField("NormControl")) {
-        const Value &v = opts.field("NormControl");
-        if (!v.isEmpty()) {
-            const auto s = v.toString();
-            o.norm_control = (!s.empty() && (s[0] == 'o' || s[0] == 'O'));
-        }
-    }
     if (opts.hasField("AbsTol")) {
         const Value &v = opts.field("AbsTol");
         if (!v.isEmpty()) {
-            const keel::usize n = v.numel();
-            o.abs_tol.resize(n);
-            for (keel::usize i = 0; i < n; ++i) o.abs_tol[i] = v.elemAsDouble(i);
-        }
-    }
-    if (opts.hasField("Stats")) {
-        const Value &v = opts.field("Stats");
-        if (!v.isEmpty()) {
-            const auto s = v.toString();
-            o.stats = (!s.empty() && (s[0] == 'o' || s[0] == 'O'));
+            o.abs_tol.resize(v.numel());
+            v.copyAsDouble(o.abs_tol.data());
         }
     }
     return o;
 }
 
-using KeelOdeSolverFn = keel::Result<stem::ode::Solution> (*)(
+using StemOdeSolverFn = keel::Result<stem::ode::Solution> (*)(
     stem::ode::RhsFn, keel::ArrayRef<keel::f64>,
     keel::ArrayRef<keel::f64>, const stem::ode::Options &,
     keel::Allocator *);
 
-inline keel::Tuple<Value, Value>
-runKeelOde(KeelOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
-           FnHandle rhs, const Value &tspan, const Value &y0,
-           const Value &opts, keel::Allocator *mr)
+void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
+            keel::MutArrayRef<Value> outs, FnHandle rhs, const Value &tspan,
+            const Value &y0, const Value &opts, keel::Allocator *mr)
 {
     const keel::usize nspan = tspan.numel();
-    if (nspan < 2)
+    if (nspan < 2) {
         throw Error(keel::format("{}: tspan must have at least 2 elements", solver),
                     0, 0, solver, "", keel::format("numkit:{}:tspanShort", solver));
+    }
 
     keel::Array<keel::f64> ts(nspan, mr);
+    tspan.copyAsDouble(ts.data());
     for (keel::usize i = 0; i < nspan; ++i) {
-        ts[i] = tspan.elemAsDouble(i);
-        if (!keel::is_finite(ts[i]))
+        if (!keel::is_finite(ts[i])) {
             throw Error(keel::format("{}: tspan elements must be finite", solver),
                         0, 0, solver, "", keel::format("numkit:{}:tspanShort", solver));
+        }
     }
-    if (ts[nspan - 1] == ts[0])
+    if (ts[nspan - 1] == ts[0]) {
         throw Error(keel::format("{}: tspan(end) must differ from tspan(1)", solver),
                     0, 0, solver, "", keel::format("numkit:{}:tspanDegenerate", solver));
+    }
     const keel::f64 dir = (ts[nspan - 1] > ts[0]) ? 1.0 : -1.0;
     for (keel::usize i = 1; i < nspan; ++i) {
-        if (!(dir * (ts[i] - ts[i - 1]) > 0.0))
+        if (!(dir * (ts[i] - ts[i - 1]) > 0.0)) {
             throw Error(keel::format("{}: tspan must be strictly monotonic", solver),
                         0, 0, solver, "", keel::format("numkit:{}:tspanMono", solver));
+        }
     }
 
     const keel::usize d = y0.numel();
     keel::Array<keel::f64> y_init(d, mr);
-    for (keel::usize i = 0; i < d; ++i) y_init[i] = y0.elemAsDouble(i);
+    if (d > 0) y0.copyAsDouble(y_init.data());
 
-    OdeOpts O = read_opts(opts, refine_default);
-    if (!O.abs_tol.empty() && O.abs_tol.size() != 1 && O.abs_tol.size() != d)
+    OdeOpts O = readOpts(opts, refine_default);
+    if (!O.abs_tol.empty() && O.abs_tol.size() != 1 && O.abs_tol.size() != d) {
         throw Error(keel::format("{}: AbsTol must be scalar or match length(y0)", solver),
                     0, 0, solver, "", keel::format("numkit:{}:absTolSize", solver));
+    }
 
     stem::ode::Options kopts;
     kopts.rel_tol = O.rel_tol;
@@ -142,28 +119,24 @@ runKeelOde(KeelOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defau
         keel::StaticArray<Value, 2> args_buf{tv, yv};
         Value out_buf;
         rhs(keel::ArrayRef<Value>(args_buf.data(), 2), keel::MutArrayRef<Value>(&out_buf, 1), mr);
-        if (out_buf.numel() != dim)
+        if (out_buf.numel() != dim) {
             throw Error(keel::format("{}: RHS returned {} values but expected {}",
                                      solver, out_buf.numel(), dim),
                         0, 0, solver, "", keel::format("numkit:{}:badRhsSize", solver));
-        for (keel::usize i = 0; i < dim; ++i) dydt[i] = out_buf.elemAsDouble(i);
+        }
+        if (dim > 0) out_buf.copyAsDouble(dydt.data());
         return true;
     };
 
-    auto solRes = solver_fn(
-        rhs_bridge,
-        keel::ArrayRef<keel::f64>(ts.data(), ts.size()),
-        keel::ArrayRef<keel::f64>(y_init.data(), y_init.size()),
-        kopts, mr);
-
+    auto solRes = solver_fn(rhs_bridge, keel::ArrayRef<keel::f64>(ts.data(), ts.size()),
+                            keel::ArrayRef<keel::f64>(y_init.data(), y_init.size()), kopts, mr);
     if (!solRes.is_ok()) {
         switch (solRes.error().code) {
         case keel::ErrorCode::OutOfRange:
             throw Error(keel::format("{}: exceeded {} integration steps", solver, kopts.max_steps),
                         0, 0, solver, "", keel::format("numkit:{}:tooManySteps", solver));
         case keel::ErrorCode::NotConverged:
-            throw Error(keel::format("{}: integration failed to meet tolerances (step size underflow or stiff RHS)",
-                                     solver),
+            throw Error(keel::format("{}: integration failed to meet tolerances (step size underflow or stiff RHS)", solver),
                         0, 0, solver, "", keel::format("numkit:{}:tooManyFailures", solver));
         default:
             throw Error(keel::format("{}: integration failed", solver),
@@ -177,7 +150,50 @@ runKeelOde(KeelOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defau
     if (m > 0) keel::copy_n(sol.t.data(), m, t_val.doubleDataMut());
     Value y_val = Value::matrix(m, d, ValueType::DOUBLE, mr);
     if (m * d > 0) keel::copy_n(sol.y.data(), m * d, y_val.doubleDataMut());
-    return {keel::move(t_val), keel::move(y_val)};
+    if (!outs.empty()) outs[0] = keel::move(t_val);
+    if (outs.size() >= 2) outs[1] = keel::move(y_val);
+}
+
+void runOdeCtx(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
+               keel::MutArrayRef<Value> outs, const Value &rhs, const Value &tspan,
+               const Value &y0, const Value &opts, PluginContext *ctx, keel::Allocator *mr)
+{
+    if (!ctx) {
+        throw Error(keel::format("{}: null PluginContext for handle dispatch", solver),
+                    0, 0, solver, "", keel::format("numkit:{}:nullContext", solver));
+    }
+    if (!mr) mr = ctx->allocator();
+    auto cb = [ctx, &rhs](keel::ArrayRef<Value> a, keel::MutArrayRef<Value> o, keel::Allocator *) {
+        Value r = ctx->callFunctionHandle(rhs, a);
+        if (!o.empty()) o[0] = keel::move(r);
+    };
+    runOde(solver_fn, solver, refine_default, outs, cb, tspan, y0, opts, mr);
+}
+
+} // namespace
+
+void ode45(keel::MutArrayRef<Value> outs, FnHandle rhs, const Value &tspan,
+           const Value &y0, const Value &opts, keel::Allocator *mr)
+{
+    runOde(&stem::ode::ode45, "ode45", 4, outs, rhs, tspan, y0, opts, mr);
+}
+
+void ode45(keel::MutArrayRef<Value> outs, const Value &rhs, const Value &tspan,
+           const Value &y0, const Value &opts, PluginContext *ctx, keel::Allocator *mr)
+{
+    runOdeCtx(&stem::ode::ode45, "ode45", 4, outs, rhs, tspan, y0, opts, ctx, mr);
+}
+
+void ode23(keel::MutArrayRef<Value> outs, FnHandle rhs, const Value &tspan,
+           const Value &y0, const Value &opts, keel::Allocator *mr)
+{
+    runOde(&stem::ode::ode23, "ode23", 1, outs, rhs, tspan, y0, opts, mr);
+}
+
+void ode23(keel::MutArrayRef<Value> outs, const Value &rhs, const Value &tspan,
+           const Value &y0, const Value &opts, PluginContext *ctx, keel::Allocator *mr)
+{
+    runOdeCtx(&stem::ode::ode23, "ode23", 1, outs, rhs, tspan, y0, opts, ctx, mr);
 }
 
 } // namespace numkit::ode
