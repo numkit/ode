@@ -126,12 +126,12 @@ TEST(OdeCppApi, InstallAndPluginContextDispatch)
     tspan.doubleDataMut()[1] = 1.0;
 
     Value outs[2];
-    ode::ode45(keel::MutArrayRef<Value>(outs, 2), Value::fromString("decay"), tspan, Value::scalar(2.0), Value(), &ctx);
+    ode::ode45(Value::fromString("decay"), tspan, Value::scalar(2.0), Value(), &ctx, keel::MutArrayRef<Value>(outs, 2));
     const keel::usize m = outs[0].numel();
     ASSERT_GT(m, 2u);
     EXPECT_NEAR(outs[1].doubleData()[m - 1u], 2.0 * std::exp(-2.0), 1e-3);
 
-    EXPECT_THROW(ode::ode23(keel::MutArrayRef<Value>(outs, 2), Value::fromString("decay"), tspan, Value::scalar(2.0), Value(), static_cast<PluginContext *>(nullptr)), Error);
+    EXPECT_THROW(ode::ode23(Value::fromString("decay"), tspan, Value::scalar(2.0), Value(), static_cast<PluginContext *>(nullptr), keel::MutArrayRef<Value>(outs, 2)), Error);
 }
 
 } // namespace

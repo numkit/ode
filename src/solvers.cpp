@@ -62,8 +62,8 @@ using StemOdeSolverFn = keel::Result<stem::ode::Solution> (*)(
     keel::Allocator *);
 
 void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
-            keel::MutArrayRef<Value> outs, FnHandle rhs, const Value &tspan,
-            const Value &y0, const Value &opts, keel::Allocator *mr)
+            FnHandle rhs, const Value &tspan, const Value &y0, const Value &opts,
+            keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     const keel::usize nspan = tspan.numel();
     if (nspan < 2) {
@@ -154,41 +154,41 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
 }
 
 void runOdeCtx(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
-               keel::MutArrayRef<Value> outs, const Value &rhs, const Value &tspan,
-               const Value &y0, const Value &opts, PluginContext *ctx, keel::Allocator *mr)
+               const Value &rhs, const Value &tspan, const Value &y0, const Value &opts,
+               PluginContext *ctx, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     PluginContext::requireContext(ctx, solver, mr);
     auto cb = [ctx, &rhs](keel::ArrayRef<Value> a, keel::MutArrayRef<Value> o, keel::Allocator *) {
         Value r = ctx->callFunctionHandle(rhs, a);
         if (!o.empty()) o[0] = keel::move(r);
     };
-    runOde(solver_fn, solver, refine_default, outs, cb, tspan, y0, opts, mr);
+    runOde(solver_fn, solver, refine_default, cb, tspan, y0, opts, outs, mr);
 }
 
 } // namespace
 
-void ode45(keel::MutArrayRef<Value> outs, FnHandle rhs, const Value &tspan,
-           const Value &y0, const Value &opts, keel::Allocator *mr)
+void ode45(FnHandle rhs, const Value &tspan, const Value &y0, const Value &opts,
+           keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    runOde(&stem::ode::ode45, "ode45", 4, outs, rhs, tspan, y0, opts, mr);
+    runOde(&stem::ode::ode45, "ode45", 4, rhs, tspan, y0, opts, outs, mr);
 }
 
-void ode45(keel::MutArrayRef<Value> outs, const Value &rhs, const Value &tspan,
-           const Value &y0, const Value &opts, PluginContext *ctx, keel::Allocator *mr)
+void ode45(const Value &rhs, const Value &tspan, const Value &y0, const Value &opts,
+           PluginContext *ctx, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    runOdeCtx(&stem::ode::ode45, "ode45", 4, outs, rhs, tspan, y0, opts, ctx, mr);
+    runOdeCtx(&stem::ode::ode45, "ode45", 4, rhs, tspan, y0, opts, ctx, outs, mr);
 }
 
-void ode23(keel::MutArrayRef<Value> outs, FnHandle rhs, const Value &tspan,
-           const Value &y0, const Value &opts, keel::Allocator *mr)
+void ode23(FnHandle rhs, const Value &tspan, const Value &y0, const Value &opts,
+           keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    runOde(&stem::ode::ode23, "ode23", 1, outs, rhs, tspan, y0, opts, mr);
+    runOde(&stem::ode::ode23, "ode23", 1, rhs, tspan, y0, opts, outs, mr);
 }
 
-void ode23(keel::MutArrayRef<Value> outs, const Value &rhs, const Value &tspan,
-           const Value &y0, const Value &opts, PluginContext *ctx, keel::Allocator *mr)
+void ode23(const Value &rhs, const Value &tspan, const Value &y0, const Value &opts,
+           PluginContext *ctx, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    runOdeCtx(&stem::ode::ode23, "ode23", 1, outs, rhs, tspan, y0, opts, ctx, mr);
+    runOdeCtx(&stem::ode::ode23, "ode23", 1, rhs, tspan, y0, opts, ctx, outs, mr);
 }
 
 } // namespace numkit::ode
