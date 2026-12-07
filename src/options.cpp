@@ -5,6 +5,7 @@
 #include <keel/string.h>
 
 #include <numkit/ode.hpp>
+#include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 
 namespace numkit::ode {
@@ -40,33 +41,22 @@ Value defaultStruct(keel::Allocator *mr)
 Value odeset(keel::ArrayRef<Value> args, keel::Allocator *mr)
 {
     Value out = defaultStruct(mr);
-    keel::usize i = 0;
-    const keel::usize nargs = args.size();
-    while (i < nargs && args[i].isStruct()) {
-        const Value &src = args[i];
+    argcheck::ArgParser parser(args, "odeset", 1u);
+    parser.consumeLeadingStructs([&](const Value &src) {
         for (keel::usize k = 0; k < kNumOptions; ++k) {
             const char *name = kOptionNames[k];
-            if (src.hasField(name)) out.field(name) = src.field(name);
+            if (src.hasField(name))
+                out.field(name) = src.field(name);
         }
-        ++i;
-    }
-    while (i + 1 < nargs) {
-        if (!args[i].isChar() && !args[i].isString()) {
-            throw Error(keel::format("odeset: expected a string option name at arg {}", i + 1),
-                        0, 0, "odeset", "", "numkit:odeset:badArg");
-        }
-        const char *name = canonicalName(args[i].toString());
+    });
+    parser.forEachRawNvPair([&](keel::StringRef raw, const Value &val) {
+        const char *name = canonicalName(raw);
         if (!name) {
-            throw Error(keel::format("odeset: unknown option '{}'", args[i].toString()),
+            throw Error(keel::format("odeset: unknown option '{}'", raw),
                         0, 0, "odeset", "", "numkit:odeset:badName");
         }
-        out.field(name) = args[i + 1];
-        i += 2;
-    }
-    if (i < nargs) {
-        throw Error(keel::format("odeset: trailing unmatched argument at position {}", i + 1),
-                    0, 0, "odeset", "", "numkit:odeset:unpaired");
-    }
+        out.field(name) = val;
+    }, "badArg", "unpaired");
     return out;
 }
 
