@@ -157,11 +157,7 @@ void runOdeCtx(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_d
                keel::MutArrayRef<Value> outs, const Value &rhs, const Value &tspan,
                const Value &y0, const Value &opts, PluginContext *ctx, keel::Allocator *mr)
 {
-    if (!ctx) {
-        throw Error(keel::format("{}: null PluginContext for handle dispatch", solver),
-                    0, 0, solver, "", keel::format("numkit:{}:nullContext", solver));
-    }
-    if (!mr) mr = ctx->allocator();
+    PluginContext::requireContext(ctx, solver, mr);
     auto cb = [ctx, &rhs](keel::ArrayRef<Value> a, keel::MutArrayRef<Value> o, keel::Allocator *) {
         Value r = ctx->callFunctionHandle(rhs, a);
         if (!o.empty()) o[0] = keel::move(r);

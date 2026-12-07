@@ -59,38 +59,30 @@ Value odeget(const Value &opts, const Value &name, const Value &default_v, keel:
 {
     (void)mr;
     if (opts.isEmpty()) return default_v.isUnset() ? Value::Empty : default_v;
-    if (!opts.isStruct()) {
-        throw Error(keel::format("odeget: input 1 (options) must be an options struct "
-                                 "created by odeset (got a {} array).",
-                                 mtypeName(opts.type())),
-                    0, 0, "odeget", "", "numkit:odeget:notStruct");
-    }
-    if (!(name.isChar() || (name.isString() && name.numel() == 1))) {
-        throw Error("odeget: input 2 (name) must be a character vector or string scalar.",
-                    0, 0, "odeget", "", "numkit:odeget:mustBeTextScalar");
-    }
+    argcheck::requireStruct(opts, "odeget", "options", 1, "notStruct");
+    const keel::StringRef rawRef =
+        argcheck::expectedTextScalar(name, 2, "name", "odeget", "mustBeTextScalar");
 
-    const keel::String raw = name.toString();
-    if (const Value *v = opts.tryField(raw.as_ref())) {
+    if (const Value *v = opts.tryField(rawRef)) {
         return !v->isEmpty() ? *v : (default_v.isUnset() ? Value::Empty : default_v);
     }
 
-    if (raw.empty()) {
+    if (rawRef.empty()) {
         throw Error(keel::format("odeget: '{}' is an ambiguous option prefix "
-                                 "- use enough characters to be unambiguous.", raw),
+                                 "- use enough characters to be unambiguous.", rawRef),
                     0, 0, "odeget", "", "numkit:odeget:ambiguousName");
     }
 
     keel::usize hit = 0u;
     const auto status = argcheck::resolvePrefixChoice(
-        raw.as_ref(), keel::ArrayRef<const char *const>(kOptionNames, kNumOptions), hit);
+        rawRef, keel::ArrayRef<const char *const>(kOptionNames, kNumOptions), hit);
     if (status == argcheck::PrefixMatchStatus::NoMatch) {
-        throw Error(keel::format("odeget: unrecognized option name '{}'.", raw),
+        throw Error(keel::format("odeget: unrecognized option name '{}'.", rawRef),
                     0, 0, "odeget", "", "numkit:odeget:invalidName");
     }
     if (status == argcheck::PrefixMatchStatus::Ambiguous) {
         throw Error(keel::format("odeget: '{}' is an ambiguous option prefix "
-                                 "- use enough characters to be unambiguous.", raw),
+                                 "- use enough characters to be unambiguous.", rawRef),
                     0, 0, "odeget", "", "numkit:odeget:ambiguousName");
     }
 
