@@ -25,7 +25,7 @@ struct MockOdeContext final : PluginContext {
     }
     void registerHostCallback(keel::StringRef, keel::StringRef, HostCallbackFn,
                               OpaqueFnPtr, void *) override {}
-    ops::RngContext &rng() override { throw Error("unused", 0, 0, "mock", "", "numkit:mock:unused"); }
+    sys::RngContext &rng() override { throw Error("unused", 0, 0, "mock", "", "numkit:mock:unused"); }
     FsContext::ResolvedPath resolvePath(keel::StringRef) const override { return {}; }
 
     Value callFunctionHandle(const Value &handle, keel::ArrayRef<Value> args, Environment *) override {
