@@ -113,8 +113,7 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
                           keel::MutArrayRef<keel::f64> dydt) -> bool {
         const keel::usize dim = y.size();
         Value tv = Value::scalar(t, mr);
-        Value yv = Value::matrix(dim, 1, ValueType::DOUBLE, mr);
-        if (dim > 0) keel::copy_n(y.data(), dim, yv.doubleDataMut());
+        Value yv = Value::fromCol(y, mr);
         keel::StaticArray<Value, 2> args_buf{tv, yv};
         Value out_buf;
         rhs(keel::ArrayRef<Value>(args_buf.data(), 2), keel::MutArrayRef<Value>(&out_buf, 1), mr);
@@ -145,10 +144,8 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
 
     const stem::ode::Solution &sol = *solRes;
     const keel::usize m = sol.num_points();
-    Value t_val = Value::matrix(m, 1, ValueType::DOUBLE, mr);
-    if (m > 0) keel::copy_n(sol.t.data(), m, t_val.doubleDataMut());
-    Value y_val = Value::matrix(m, d, ValueType::DOUBLE, mr);
-    if (m * d > 0) keel::copy_n(sol.y.data(), m * d, y_val.doubleDataMut());
+    Value t_val = Value::fromCol(sol.t.as_ref(), mr);
+    Value y_val = Value::fromBuffer(Dims(m, d), sol.y.as_ref(), ValueType::DOUBLE, mr);
     if (!outs.empty()) outs[0] = keel::move(t_val);
     if (outs.size() >= 2) outs[1] = keel::move(y_val);
 }
