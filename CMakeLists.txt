@@ -49,7 +49,7 @@ if(NOT TARGET stem::ode)
     FetchContent_Declare(
         stem_ode
         GIT_REPOSITORY https://github.com/stemcpp/ode.git
-        GIT_TAG        11d20aa899bd3609061c84a6b0ef843daa2618e7
+        GIT_TAG        acfa00a477263e7a26fdb7e17daf1edcb43847f6
     )
     FetchContent_MakeAvailable(stem_ode)
 endif()
