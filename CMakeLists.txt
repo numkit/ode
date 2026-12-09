@@ -57,6 +57,12 @@ endif()
 add_library(numkit_ode STATIC
     src/options.cpp
     src/solvers.cpp
+    src/embedded_ode45.cpp
+    src/embedded_ode23.cpp
+    src/embedded_ode23s.cpp
+    src/embedded_dde23.cpp
+    src/embedded_ode15i.cpp
+    src/embedded_bvp4c.cpp
     src/module.cpp
 )
 add_library(numkit::ode ALIAS numkit_ode)

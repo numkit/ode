@@ -1,3 +1,5 @@
+#include "ode_internal.hpp"
+
 #include <keel/core.h>
 
 #include <numkit/ode.hpp>
@@ -20,6 +22,7 @@ constexpr BuiltinEntry kOdeBuiltins[] = {
 void install(PluginContext &ctx)
 {
     ctx.registerFunctions(keel::ArrayRef<BuiltinEntry>(kOdeBuiltins, sizeof(kOdeBuiltins) / sizeof(kOdeBuiltins[0])));
+    detail::registerEmbeddedMSources(ctx);
 }
 
 } // namespace numkit::ode
