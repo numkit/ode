@@ -94,6 +94,11 @@ void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
     }
 
     const stem::ode::Solution &sol = *solRes;
+    if (outs.empty()) return;
+    if (outs.size() == 1u) {
+        outs[0] = makeOdeSolStruct(sol, solver, mr);
+        return;
+    }
     const keel::usize m = sol.num_points();
     Value t_val = Value::fromCol(sol.t.as_ref(), mr);
     Value y_val = Value::complexMatrixUninit(m, d, mr);
@@ -101,7 +106,7 @@ void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
         keel::vmath::pack_complex<keel::f64>(
             sol.y.data(), sol.y.data() + m * d, y_val.complexDataMut(), m * d);
     }
-    if (!outs.empty()) outs[0] = keel::move(t_val);
+    outs[0] = keel::move(t_val);
     if (outs.size() >= 2u) outs[1] = keel::move(y_val);
     if (outs.size() >= 3u) {
         const keel::usize me = sol.te.size();

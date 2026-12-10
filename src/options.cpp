@@ -97,6 +97,16 @@ Value odeset(keel::ArrayRef<Value> args, keel::Allocator *mr)
     return out;
 }
 
+Value ddeset(keel::ArrayRef<Value> args, keel::Allocator *mr)
+{
+    return odeset(args, mr);
+}
+
+Value bvpset(keel::ArrayRef<Value> args, keel::Allocator *mr)
+{
+    return odeset(args, mr);
+}
+
 Value odeget(const Value &opts, const Value &name, const Value &default_v, keel::Allocator *mr)
 {
     (void)mr;
@@ -132,6 +142,16 @@ Value odeget(const Value &opts, const Value &name, const Value &default_v, keel:
         if (!v->isEmpty()) return *v;
     }
     return default_v.isUnset() ? Value::Empty : default_v;
+}
+
+Value ddeget(const Value &opts, const Value &name, const Value &default_v, keel::Allocator *mr)
+{
+    return odeget(opts, name, default_v, mr);
+}
+
+Value bvpget(const Value &opts, const Value &name, const Value &default_v, keel::Allocator *mr)
+{
+    return odeget(opts, name, default_v, mr);
 }
 
 } // namespace numkit::ode

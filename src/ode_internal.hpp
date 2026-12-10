@@ -1,5 +1,6 @@
 #pragma once
 
+#include <keel/algo.h>
 #include <keel/error.h>
 #include <stem/ode.h>
 
@@ -31,6 +32,73 @@ void fillEventSink(const char *solver, const Value &events_fn,
 [[noreturn]] void throwSolverError(const char *solver, keel::ErrorCode code,
                                    keel::i32 max_steps);
 
+inline Value resolveCallable(const Value &fn, PluginContext *ctx,
+                             const char *caller, keel::Allocator *&mr)
+{
+    PluginContext::requireContext(ctx, caller, mr);
+    if (fn.isFuncHandle()) return fn;
+    if (fn.isText()) {
+        const keel::String name = fn.toString();
+        if (!name.empty()) {
+            return ctx->findExternal(name.as_ref())
+                ? Value::funcHandle(name.as_ref(), mr)
+                : fn;
+        }
+    }
+    throw Error(keel::format("{}: 1st argument must be a function handle", caller),
+                0, 0, caller, "", keel::format("numkit:{}:fnType", caller));
+}
+
+inline Value transposeColMajorToValue(keel::ArrayRef<keel::f64> matMxD,
+                                      keel::usize m, keel::usize d,
+                                      keel::Allocator *mr)
+{
+    Value out = Value::matrix(d, m, ValueType::DOUBLE, mr);
+    if (m * d == 0u || matMxD.size() < m * d) return out;
+    keel::f64 *dst = out.doubleDataMut();
+    for (keel::usize step = 0u; step < m; ++step) {
+        for (keel::usize comp = 0u; comp < d; ++comp) {
+            dst[step * d + comp] = matMxD[comp * m + step];
+        }
+    }
+    return out;
+}
+
+inline Value transposeValueToColMajorMat(const Value &matDxM, keel::usize d, keel::usize m,
+                                         keel::Allocator *mr, keel::Array<keel::f64> &outBuf)
+{
+    outBuf.resize(m * d);
+    if (m * d == 0u) return Value();
+    keel::Array<keel::f64> src(m * d, mr);
+    matDxM.copyAsDouble(src.data());
+    for (keel::usize step = 0u; step < m; ++step) {
+        for (keel::usize comp = 0u; comp < d; ++comp) {
+            outBuf[comp * m + step] = src[step * d + comp];
+        }
+    }
+    return Value();
+}
+
+inline Value makeOdeSolStruct(const stem::ode::Solution &sol, const char *solverName,
+                              keel::Allocator *mr)
+{
+    const keel::usize m = sol.num_points();
+    const keel::usize d = sol.dim;
+    Value st = Value::structure(mr);
+    st.setField(0, "solver", Value::fromString(solverName, mr));
+    st.setField(0, "x", Value::fromRow(sol.t.as_ref(), mr));
+    st.setField(0, "y", transposeColMajorToValue(sol.y.as_ref(), m, d, mr));
+    if (sol.yp.size() == m * d) {
+        st.setField(0, "yp", transposeColMajorToValue(sol.yp.as_ref(), m, d, mr));
+    }
+    if (!sol.te.empty()) {
+        st.setField(0, "xe", Value::fromRow(sol.te.as_ref(), mr));
+        st.setField(0, "ye", transposeColMajorToValue(sol.ye.as_ref(), sol.te.size(), d, mr));
+        st.setField(0, "ie", Value::fromRow(sol.ie.as_ref(), mr));
+    }
+    return st;
+}
+
 void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
                    FnHandle rhs, keel::ArrayRef<keel::f64> ts,
                    const Value &y0, keel::f64 rel_tol,
@@ -47,17 +115,9 @@ void runOdeCtx(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_d
                const Value &rhs, const Value &tspan, const Value &y0, const Value &opts,
                PluginContext *ctx, keel::MutArrayRef<Value> outs, keel::Allocator *mr);
 
-void registerEmbeddedOde23s(PluginContext &ctx);
-void registerEmbeddedDde23(PluginContext &ctx);
-void registerEmbeddedOde15i(PluginContext &ctx);
-void registerEmbeddedBvp4c(PluginContext &ctx);
-
-inline void registerEmbeddedMSources(PluginContext &ctx)
-{
-    registerEmbeddedOde23s(ctx);
-    registerEmbeddedDde23(ctx);
-    registerEmbeddedOde15i(ctx);
-    registerEmbeddedBvp4c(ctx);
-}
+void runOdeCtxOpts(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
+                   const Value &rhs, const Value &tspan, const Value &y0,
+                   keel::ArrayRef<Value> opts, PluginContext *ctx,
+                   keel::MutArrayRef<Value> outs, keel::Allocator *mr);
 
 } // namespace numkit::ode::detail

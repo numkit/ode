@@ -177,10 +177,15 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
     }
 
     const stem::ode::Solution &sol = *solRes;
+    if (outs.empty()) return;
+    if (outs.size() == 1u) {
+        outs[0] = makeOdeSolStruct(sol, solver, mr);
+        return;
+    }
     const keel::usize m = sol.num_points();
     Value t_val = Value::fromCol(sol.t.as_ref(), mr);
     Value y_val = Value::fromBuffer(Dims(m, d), sol.y.as_ref(), ValueType::DOUBLE, mr);
-    if (!outs.empty()) outs[0] = keel::move(t_val);
+    outs[0] = keel::move(t_val);
     if (outs.size() >= 2) outs[1] = keel::move(y_val);
     if (outs.size() >= 3) {
         const keel::usize me = sol.te.size();
@@ -201,12 +206,35 @@ void runOdeCtx(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_d
                const Value &rhs, const Value &tspan, const Value &y0, const Value &opts,
                PluginContext *ctx, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
+    runOdeCtxOpts(solver_fn, solver, refine_default, rhs, tspan, y0,
+                  opts.isUnset() ? keel::ArrayRef<Value>{} : keel::ArrayRef<Value>(&opts, 1u),
+                  ctx, outs, mr);
+}
+
+void runOdeCtxOpts(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
+                   const Value &rhs, const Value &tspan, const Value &y0,
+                   keel::ArrayRef<Value> opts, PluginContext *ctx,
+                   keel::MutArrayRef<Value> outs, keel::Allocator *mr)
+{
     PluginContext::requireContext(ctx, solver, mr);
-    auto cb = [ctx, &rhs](keel::ArrayRef<Value> a, keel::MutArrayRef<Value> o, keel::Allocator *) {
-        Value r = ctx->callFunctionHandle(rhs, a);
+    const Value callable = resolveCallable(rhs, ctx, solver, mr);
+    const Value optVal = (!opts.empty()) ? opts[0] : Value();
+    const keel::ArrayRef<Value> extra = (opts.size() > 1u) ? opts.slice(1u) : keel::ArrayRef<Value>{};
+    auto cb = [ctx, &callable, extra](keel::ArrayRef<Value> a, keel::MutArrayRef<Value> o, keel::Allocator *alloc) {
+        if (extra.empty()) {
+            Value r = ctx->callFunctionHandle(callable, a);
+            if (!o.empty()) o[0] = keel::move(r);
+            return;
+        }
+        keel::Array<Value> full(alloc);
+        full.reserve(a.size() + extra.size());
+        full.push_back(a[0]);
+        full.push_back(a[1]);
+        full.append(extra);
+        Value r = ctx->callFunctionHandle(callable, full.as_ref());
         if (!o.empty()) o[0] = keel::move(r);
     };
-    runOde(solver_fn, solver, refine_default, cb, tspan, y0, opts, ctx, outs, mr);
+    runOde(solver_fn, solver, refine_default, cb, tspan, y0, optVal, ctx, outs, mr);
 }
 
 } // namespace detail
