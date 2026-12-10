@@ -131,14 +131,18 @@ function [ynew, err_norm, f2] = NUMKIT_ros23_step(fn, tc, yc, h, dir, f0, rel_to
   end
 end
 
-function [t, y] = ode15s(fn, tspan, y0, opts, varargin)
+function [t, y] = ode23t(fn, tspan, y0, opts, varargin)
   if nargin < 4, opts = []; end
   [t, y] = ode23s(fn, tspan, y0, opts, varargin{:});
 end
 
-function [t, y] = ode23t(fn, tspan, y0, opts, varargin)
-  if nargin < 4, opts = []; end
-  [t, y] = ode23s(fn, tspan, y0, opts, varargin{:});
+function out = NUMKIT_bs23_hermite(theta, dir, h, yn, ynew, k1, k4)
+  one_m_t = 1 - theta;
+  t_tm1 = theta*(theta - 1);
+  one_m_2t = 1 - 2*theta;
+  tm1 = theta - 1;
+  dy = ynew - yn;
+  out = one_m_t*yn + theta*ynew + t_tm1*(one_m_2t*dy + tm1*(dir*h)*k1 + theta*(dir*h)*k4);
 end
 
 function [t, y] = ode23tb(fn, tspan, y0, opts, varargin)

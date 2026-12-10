@@ -1,3 +1,5 @@
+#include "ode_internal.hpp"
+
 #include <keel/core.h>
 #include <keel/format.h>
 #include <keel/memory.h>
@@ -9,6 +11,46 @@
 #include <numkit/value/error.hpp>
 
 namespace numkit::ode {
+
+namespace detail {
+
+OdeOpts readOpts(const Value &opts, keel::i32 refine_default)
+{
+    OdeOpts o;
+    o.refine = refine_default;
+    if (opts.isEmpty() || !opts.isStruct()) return o;
+    auto getDouble = [&](const char *name, keel::f64 def) -> keel::f64 {
+        if (opts.hasField(name)) {
+            const Value &v = opts.field(name);
+            if (!v.isEmpty()) return v.toScalar();
+        }
+        return def;
+    };
+    o.rel_tol      = getDouble("RelTol", 1e-3);
+    o.max_step     = getDouble("MaxStep", keel::Limits<keel::f64>::infinity());
+    o.initial_step = getDouble("InitialStep", 0.0);
+    if (opts.hasField("Refine")) {
+        const Value &v = opts.field("Refine");
+        if (!v.isEmpty()) {
+            const keel::f64 r = v.toScalar();
+            o.refine = (r >= 1.0) ? keel::as<keel::i32>(r) : 1;
+        }
+    }
+    if (opts.hasField("AbsTol")) {
+        const Value &v = opts.field("AbsTol");
+        if (!v.isEmpty()) {
+            o.abs_tol.resize(v.numel());
+            v.copyAsDouble(o.abs_tol.data());
+        }
+    }
+    if (opts.hasField("Events")) {
+        const Value &v = opts.field("Events");
+        if (!v.isEmpty()) o.events_fn = v;
+    }
+    return o;
+}
+
+} // namespace detail
 
 namespace {
 

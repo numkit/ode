@@ -49,7 +49,7 @@ if(NOT TARGET stem::ode)
     FetchContent_Declare(
         stem_ode
         GIT_REPOSITORY https://github.com/stemcpp/ode.git
-        GIT_TAG        acfa00a477263e7a26fdb7e17daf1edcb43847f6
+        GIT_TAG        ffbc2c096385f6da602f3d155f5b339778266506
     )
     FetchContent_MakeAvailable(stem_ode)
 endif()
@@ -57,8 +57,7 @@ endif()
 add_library(numkit_ode STATIC
     src/options.cpp
     src/solvers.cpp
-    src/embedded_ode45.cpp
-    src/embedded_ode23.cpp
+    src/solvers_stiff.cpp
     src/embedded_ode23s.cpp
     src/embedded_dde23.cpp
     src/embedded_ode15i.cpp

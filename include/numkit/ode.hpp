@@ -39,7 +39,7 @@ namespace numkit::ode {
 
 /// @brief Register the ODE solver and options builtins into the bare namespace.
 ///
-/// Installs `odeset`, `odeget`, `ode45`, and `ode23` into \p ctx under namespace `""`.
+/// Installs `odeset`, `odeget`, `ode45`, `ode23`, and `ode15s` into \p ctx under namespace `""`.
 ///
 /// @param ctx  Target plugin context receiving the global ODE function entries.
 NUMKIT_ODE_API void install(PluginContext &ctx);
@@ -92,7 +92,7 @@ NUMKIT_ODE_API void install(PluginContext &ctx);
 /// @param tspan  Integration interval `[t0, tf]` or monotonic grid `[t0, ..., tf]` (finite).
 /// @param y0     Initial state vector of length `D`.
 /// @param opts   Optional solver configuration struct from @ref odeset.
-/// @param outs   Output span receiving `[t]` (`outs.size() == 1`) or `[t, y]` (`outs.size() == 2`).
+/// @param outs   Output span receiving `[t]`, `[t, y]`, or `[t, y, te, ye, ie]`.
 /// @param mr     Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  On invalid `tspan`, mismatched `AbsTol`/`rhs` size, or step/tolerance failure.
 NUMKIT_ODE_API void ode45(FnHandle rhs,
@@ -108,7 +108,7 @@ NUMKIT_ODE_API void ode45(FnHandle rhs,
 /// @param y0     Initial state vector.
 /// @param opts   Optional solver struct from @ref odeset.
 /// @param ctx    Active plugin context used to evaluate \p rhs.
-/// @param outs   Output span receiving `[t]` or `[t, y]`.
+/// @param outs   Output span receiving `[t]`, `[t, y]`, or `[t, y, te, ye, ie]`.
 /// @param mr     Memory resource for output allocation (`nullptr` for context/default allocator).
 /// @throws numkit::Error  See C++ callback overload (`numkit:ode45:nullContext` if \p ctx is null).
 NUMKIT_ODE_API void ode45(const Value &rhs,
@@ -119,16 +119,16 @@ NUMKIT_ODE_API void ode45(const Value &rhs,
                           keel::MutArrayRef<Value> outs,
                           keel::Allocator *mr = nullptr);
 
-/// @brief Typed multi-output @ref ode45 returning `ValueOut<N>` (`[t]` or `[t, y]`).
-/// @tparam N     Output arity (`1` or `2`, defaults to `2`).
+/// @brief Typed multi-output @ref ode45 returning `ValueOut<N>` (`[t]` through `[t, y, te, ye, ie]`).
+/// @tparam N     Output arity (`1` through `5`, defaults to `2`).
 /// @param rhs    Right-hand side callback accepting `[t, y]`.
 /// @param tspan  Monotonic finite integration interval or output grid.
 /// @param y0     Initial state vector.
 /// @param opts   Optional solver struct from @ref odeset.
 /// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Tuple `(t, y)` (or `(t)` for `N == 1`) supporting C++20 structured bindings.
+/// @return       Tuple `(t, y, ...)` supporting C++20 structured bindings.
 template <keel::usize N = 2u>
-requires (N >= 1u && N <= 2u)
+requires (N >= 1u && N <= 5u)
 [[nodiscard]] inline ValueOut<N> ode45(FnHandle rhs,
                                        const Value &tspan,
                                        const Value &y0,
@@ -141,16 +141,16 @@ requires (N >= 1u && N <= 2u)
 }
 
 /// @brief Typed multi-output @ref ode45 returning `ValueOut<N>` using plugin handle dispatch.
-/// @tparam N     Output arity (`1` or `2`, defaults to `2`).
+/// @tparam N     Output arity (`1` through `5`, defaults to `2`).
 /// @param rhs    Callable runtime function handle value.
 /// @param tspan  Monotonic finite integration interval or output grid.
 /// @param y0     Initial state vector.
 /// @param opts   Solver struct from @ref odeset (or empty `Value()`).
 /// @param ctx    Active plugin context used to evaluate \p rhs.
 /// @param mr     Memory resource for output allocation (`nullptr` for context/default allocator).
-/// @return       Tuple `(t, y)` (or `(t)` for `N == 1`) supporting C++20 structured bindings.
+/// @return       Tuple `(t, y, ...)` supporting C++20 structured bindings.
 template <keel::usize N = 2u>
-requires (N >= 1u && N <= 2u)
+requires (N >= 1u && N <= 5u)
 [[nodiscard]] inline ValueOut<N> ode45(const Value &rhs,
                                        const Value &tspan,
                                        const Value &y0,
@@ -173,7 +173,7 @@ requires (N >= 1u && N <= 2u)
 /// @param tspan  Monotonic finite integration interval or output grid.
 /// @param y0     Initial state vector of length `D`.
 /// @param opts   Optional solver configuration struct from @ref odeset.
-/// @param outs   Output span receiving `[t]` or `[t, y]`.
+/// @param outs   Output span receiving `[t]`, `[t, y]`, or `[t, y, te, ye, ie]`.
 /// @param mr     Memory resource for output allocation (`nullptr` for process default).
 /// @throws numkit::Error  On invalid `tspan`, mismatched `AbsTol`/`rhs` size, or step/tolerance failure.
 NUMKIT_ODE_API void ode23(FnHandle rhs,
@@ -189,7 +189,7 @@ NUMKIT_ODE_API void ode23(FnHandle rhs,
 /// @param y0     Initial state vector.
 /// @param opts   Optional solver struct from @ref odeset.
 /// @param ctx    Active plugin context used to evaluate \p rhs.
-/// @param outs   Output span receiving `[t]` or `[t, y]`.
+/// @param outs   Output span receiving `[t]`, `[t, y]`, or `[t, y, te, ye, ie]`.
 /// @param mr     Memory resource for output allocation (`nullptr` for context/default allocator).
 /// @throws numkit::Error  See C++ callback overload (`numkit:ode23:nullContext` if \p ctx is null).
 NUMKIT_ODE_API void ode23(const Value &rhs,
@@ -200,16 +200,16 @@ NUMKIT_ODE_API void ode23(const Value &rhs,
                           keel::MutArrayRef<Value> outs,
                           keel::Allocator *mr = nullptr);
 
-/// @brief Typed multi-output @ref ode23 returning `ValueOut<N>` (`[t]` or `[t, y]`).
-/// @tparam N     Output arity (`1` or `2`, defaults to `2`).
+/// @brief Typed multi-output @ref ode23 returning `ValueOut<N>` (`[t]` through `[t, y, te, ye, ie]`).
+/// @tparam N     Output arity (`1` through `5`, defaults to `2`).
 /// @param rhs    Right-hand side callback accepting `[t, y]`.
 /// @param tspan  Monotonic finite integration interval or output grid.
 /// @param y0     Initial state vector.
 /// @param opts   Optional solver struct from @ref odeset.
 /// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Tuple `(t, y)` (or `(t)` for `N == 1`) supporting C++20 structured bindings.
+/// @return       Tuple `(t, y, ...)` supporting C++20 structured bindings.
 template <keel::usize N = 2u>
-requires (N >= 1u && N <= 2u)
+requires (N >= 1u && N <= 5u)
 [[nodiscard]] inline ValueOut<N> ode23(FnHandle rhs,
                                        const Value &tspan,
                                        const Value &y0,
@@ -222,16 +222,16 @@ requires (N >= 1u && N <= 2u)
 }
 
 /// @brief Typed multi-output @ref ode23 returning `ValueOut<N>` using plugin handle dispatch.
-/// @tparam N     Output arity (`1` or `2`, defaults to `2`).
+/// @tparam N     Output arity (`1` through `5`, defaults to `2`).
 /// @param rhs    Callable runtime function handle value.
 /// @param tspan  Monotonic finite integration interval or output grid.
 /// @param y0     Initial state vector.
 /// @param opts   Solver struct from @ref odeset (or empty `Value()`).
 /// @param ctx    Active plugin context used to evaluate \p rhs.
 /// @param mr     Memory resource for output allocation (`nullptr` for context/default allocator).
-/// @return       Tuple `(t, y)` (or `(t)` for `N == 1`) supporting C++20 structured bindings.
+/// @return       Tuple `(t, y, ...)` supporting C++20 structured bindings.
 template <keel::usize N = 2u>
-requires (N >= 1u && N <= 2u)
+requires (N >= 1u && N <= 5u)
 [[nodiscard]] inline ValueOut<N> ode23(const Value &rhs,
                                        const Value &tspan,
                                        const Value &y0,
@@ -241,6 +241,82 @@ requires (N >= 1u && N <= 2u)
 {
     Value buf[N];
     ode23(rhs, tspan, y0, opts, ctx, keel::MutArrayRef<Value>(buf, N), mr);
+    return moveValueOut<N>(buf);
+}
+
+/// @brief Solve stiff ODEs via variable-order NDF(1..5) integration (C++ callback).
+/// @param rhs    Right-hand side callback accepting `[t, y]` and writing `dydt` into `outs[0]`.
+/// @param tspan  Monotonic finite integration interval or output grid.
+/// @param y0     Initial state vector of length `D`.
+/// @param opts   Optional solver configuration struct from @ref odeset.
+/// @param outs   Output span receiving `[t]` through `[t, y, te, ye, ie]`.
+/// @param mr     Memory resource for output allocation (`nullptr` for process default).
+/// @throws numkit::Error  On invalid `tspan`, mismatched `AbsTol`/`rhs` size, or step/tolerance failure.
+NUMKIT_ODE_API void ode15s(FnHandle rhs,
+                           const Value &tspan,
+                           const Value &y0,
+                           const Value &opts,
+                           keel::MutArrayRef<Value> outs,
+                           keel::Allocator *mr = nullptr);
+
+/// @brief Solve stiff ODEs via variable-order NDF(1..5) integration (plugin handle dispatch).
+/// @param rhs    Callable runtime function handle value evaluated through \p ctx.
+/// @param tspan  Monotonic finite integration interval or output grid.
+/// @param y0     Initial state vector.
+/// @param opts   Optional solver struct from @ref odeset.
+/// @param ctx    Active plugin context used to evaluate \p rhs.
+/// @param outs   Output span receiving `[t]` through `[t, y, te, ye, ie]`.
+/// @param mr     Memory resource for output allocation (`nullptr` for context/default allocator).
+/// @throws numkit::Error  See C++ callback overload (`numkit:ode15s:nullContext` if \p ctx is null).
+NUMKIT_ODE_API void ode15s(const Value &rhs,
+                           const Value &tspan,
+                           const Value &y0,
+                           const Value &opts,
+                           PluginContext *ctx,
+                           keel::MutArrayRef<Value> outs,
+                           keel::Allocator *mr = nullptr);
+
+/// @brief Typed multi-output @ref ode15s returning `ValueOut<N>` (`[t]` through `[t, y, te, ye, ie]`).
+/// @tparam N     Output arity (`1` through `5`, defaults to `2`).
+/// @param rhs    Right-hand side callback accepting `[t, y]`.
+/// @param tspan  Monotonic finite integration interval or output grid.
+/// @param y0     Initial state vector.
+/// @param opts   Optional solver struct from @ref odeset.
+/// @param mr     Memory resource for output allocation (`nullptr` for process default).
+/// @return       Tuple `(t, y, ...)` supporting C++20 structured bindings.
+template <keel::usize N = 2u>
+requires (N >= 1u && N <= 5u)
+[[nodiscard]] inline ValueOut<N> ode15s(FnHandle rhs,
+                                        const Value &tspan,
+                                        const Value &y0,
+                                        const Value &opts = Value(),
+                                        keel::Allocator *mr = nullptr)
+{
+    Value buf[N];
+    ode15s(rhs, tspan, y0, opts, keel::MutArrayRef<Value>(buf, N), mr);
+    return moveValueOut<N>(buf);
+}
+
+/// @brief Typed multi-output @ref ode15s returning `ValueOut<N>` using plugin handle dispatch.
+/// @tparam N     Output arity (`1` through `5`, defaults to `2`).
+/// @param rhs    Callable runtime function handle value.
+/// @param tspan  Monotonic finite integration interval or output grid.
+/// @param y0     Initial state vector.
+/// @param opts   Solver struct from @ref odeset (or empty `Value()`).
+/// @param ctx    Active plugin context used to evaluate \p rhs.
+/// @param mr     Memory resource for output allocation (`nullptr` for context/default allocator).
+/// @return       Tuple `(t, y, ...)` supporting C++20 structured bindings.
+template <keel::usize N = 2u>
+requires (N >= 1u && N <= 5u)
+[[nodiscard]] inline ValueOut<N> ode15s(const Value &rhs,
+                                        const Value &tspan,
+                                        const Value &y0,
+                                        const Value &opts,
+                                        PluginContext *ctx,
+                                        keel::Allocator *mr = nullptr)
+{
+    Value buf[N];
+    ode15s(rhs, tspan, y0, opts, ctx, keel::MutArrayRef<Value>(buf, N), mr);
     return moveValueOut<N>(buf);
 }
 
