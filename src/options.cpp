@@ -109,7 +109,7 @@ Value bvpset(keel::ArrayRef<Value> args, keel::Allocator *mr)
 
 Value odeget(const Value &opts, const Value &name, const Value &default_v, keel::Allocator *mr)
 {
-    (void)mr;
+    keel::unused(mr);
     if (opts.isEmpty()) return default_v.isUnset() ? Value::Empty : default_v;
     argcheck::requireStruct(opts, "odeget", "options", 1, "notStruct");
     const keel::StringRef rawRef =
