@@ -127,6 +127,18 @@ void deval(const Value &solArg, const Value &tintArg, const Value &idxVal,
     keel::Array<keel::f64> solX(sa), solYCol(sa), solYpCol(sa), tq(sa);
     detail::readVecDoubles(*xPtr, solX, sa);
     detail::readVecDoubles(tint, tq, sa);
+    if (!solX.empty() && !tq.empty()) {
+        const auto [minIt, maxIt] = keel::minmax_element(solX.begin(), solX.end());
+        const keel::f64 tLo = *minIt, tHi = *maxIt;
+        const keel::f64 slack = 1e-12 * keel::max(1.0, keel::abs(tHi - tLo));
+        const bool outOfBounds = keel::any_of(tq.as_ref(), [&](keel::f64 q) noexcept {
+            return !keel::is_finite(q) || q < tLo - slack || q > tHi + slack;
+        });
+        if (outOfBounds) {
+            throw Error("deval: query points must lie within solution interval [t0, tend]",
+                        0, 0, "deval", "", "numkit:deval:outsideRange");
+        }
+    }
     detail::transposeValueToColMajorMat(*yPtr, d, npts, sa, solYCol);
     detail::transposeValueToColMajorMat(*ypPtr, d, npts, sa, solYpCol);
 

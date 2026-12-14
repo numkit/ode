@@ -78,7 +78,7 @@ target_include_directories(numkit_ode
 
 target_link_libraries(numkit_ode
     PUBLIC  numkit_value stem::ode
-    PRIVATE numkit_sys
+    PRIVATE numkit_sys keel::linalg
 )
 
 if(MSVC)

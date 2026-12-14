@@ -16,6 +16,8 @@ struct OdeOpts {
     keel::f64              initial_step = 0.0;
     keel::i32              refine       = 4;
     Value                  events_fn    = Value();
+    Value                  mass         = Value();
+    keel::String           m_state_dependence;
 };
 
 OdeOpts readOpts(const Value &opts, keel::i32 refine_default);

@@ -4,10 +4,12 @@
 #include <keel/array.h>
 #include <keel/core.h>
 #include <keel/format.h>
+#include <keel/linalg/lapack_solve.h>
 #include <keel/math.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <keel/static_array.h>
+#include <keel/vmath.h>
 #include <stem/ode.h>
 
 #include <numkit/ode.hpp>
@@ -142,6 +144,58 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
         kopts.events = events_bridge;
     }
 
+    keel::Array<keel::f64> constMassLu(mr);
+    keel::Array<keel::i32> constMassPiv(mr);
+    bool hasConstMass = false;
+    bool hasFnMass = false;
+    Value massCallable;
+    keel::i32 massArity = (O.m_state_dependence.as_ref() == "weak" || O.m_state_dependence.as_ref() == "strong") ? 2 : 1;
+    bool massArityLocked = false;
+    keel::Array<keel::f64> dynMassLu(mr);
+    keel::Array<keel::i32> dynMassPiv(mr);
+
+    if (!O.mass.isUnset() && !O.mass.isEmpty()) {
+        if (O.mass.isNumeric()) {
+            if (O.mass.isComplex()) {
+                throw Error(keel::format("{}: complex Mass matrices require complex y0", solver),
+                            0, 0, solver, "", keel::format("numkit:{}:complexMass", solver));
+            }
+            if (O.mass.dims().ndim() > 2 || O.mass.dims().rows() != d || O.mass.dims().cols() != d) {
+                throw Error(keel::format("{}: Mass matrix must be {}x{}", solver, d, d),
+                            0, 0, solver, "", keel::format("numkit:{}:badMassSize", solver));
+            }
+            if (d > 0u) {
+                constMassLu.resize(d * d);
+                constMassPiv.resize(d);
+                O.mass.copyAsDouble(constMassLu.data());
+                if (!keel::vmath::all_finite(constMassLu.data(), d * d)) {
+                    throw Error(keel::format("{}: Mass matrix must contain finite entries", solver),
+                                0, 0, solver, "", keel::format("numkit:{}:badMassValue", solver));
+                }
+                if (!keel::linalg::lapack::lu_factor(d, d, constMassLu.data(), d, constMassPiv.data())) {
+                    throw Error(keel::format("{}: Mass matrix is singular", solver),
+                                0, 0, solver, "", keel::format("numkit:{}:singularMass", solver));
+                }
+            }
+            hasConstMass = true;
+        } else if (O.mass.isFuncHandle() || O.mass.isText()) {
+            keel::Allocator *ctxAlloc = mr;
+            massCallable = resolveCallable(O.mass, ctx, solver, ctxAlloc);
+            if (!massCallable.isFuncHandle()) {
+                throw Error(keel::format("{}: Mass option must be a matrix or function handle", solver),
+                            0, 0, solver, "", keel::format("numkit:{}:badMassType", solver));
+            }
+            hasFnMass = true;
+            if (d > 0u) {
+                dynMassLu.resize(d * d);
+                dynMassPiv.resize(d);
+            }
+        } else {
+            throw Error(keel::format("{}: Mass option must be a matrix or function handle", solver),
+                        0, 0, solver, "", keel::format("numkit:{}:badMassType", solver));
+        }
+    }
+
     bool promote_complex = false;
     auto rhs_bridge = [&](keel::f64 t, keel::ArrayRef<keel::f64> y,
                           keel::MutArrayRef<keel::f64> dydt) -> bool {
@@ -161,6 +215,53 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
             return false;
         }
         if (dim > 0) out_buf.copyAsDouble(dydt.data());
+
+        if (hasConstMass && dim > 0u) {
+            if (!keel::linalg::lapack::lu_solve(keel::linalg::MatrixTranspose::NoTrans,
+                                                dim, 1u, constMassLu.data(), dim,
+                                                constMassPiv.data(), dydt.data(), dim)) {
+                throw Error(keel::format("{}: Mass matrix solve failed (singular)", solver),
+                            0, 0, solver, "", keel::format("numkit:{}:singularMass", solver));
+            }
+        } else if (hasFnMass && dim > 0u) {
+            auto callMass = [&](keel::i32 arity) -> Value {
+                if (arity == 1) {
+                    return ctx->callFunctionHandle(massCallable, keel::ArrayRef<Value>(&tv, 1u));
+                }
+                return ctx->callFunctionHandle(massCallable, keel::ArrayRef<Value>(args_buf.data(), 2u));
+            };
+            Value mVal;
+            if (massArityLocked) {
+                mVal = callMass(massArity);
+            } else {
+                try {
+                    mVal = callMass(massArity);
+                    massArityLocked = true;
+                } catch (const Error &) {
+                    const keel::i32 altArity = (massArity == 1) ? 2 : 1;
+                    mVal = callMass(altArity);
+                    massArity = altArity;
+                    massArityLocked = true;
+                }
+            }
+            if (!mVal.isNumeric() || mVal.isComplex() || mVal.dims().ndim() > 2
+                || mVal.dims().rows() != dim || mVal.dims().cols() != dim) {
+                throw Error(keel::format("{}: Mass function must return a real {}x{} matrix", solver, dim, dim),
+                            0, 0, solver, "", keel::format("numkit:{}:badMassSize", solver));
+            }
+            mVal.copyAsDouble(dynMassLu.data());
+            if (!keel::vmath::all_finite(dynMassLu.data(), dim * dim)) {
+                throw Error(keel::format("{}: Mass matrix must contain finite entries", solver),
+                            0, 0, solver, "", keel::format("numkit:{}:badMassValue", solver));
+            }
+            if (!keel::linalg::lapack::lu_factor(dim, dim, dynMassLu.data(), dim, dynMassPiv.data())
+                || !keel::linalg::lapack::lu_solve(keel::linalg::MatrixTranspose::NoTrans,
+                                                   dim, 1u, dynMassLu.data(), dim,
+                                                   dynMassPiv.data(), dydt.data(), dim)) {
+                throw Error(keel::format("{}: Mass matrix is singular at t = {}", solver, t),
+                            0, 0, solver, "", keel::format("numkit:{}:singularMass", solver));
+            }
+        }
         return true;
     };
 

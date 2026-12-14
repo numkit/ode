@@ -47,6 +47,18 @@ OdeOpts readOpts(const Value &opts, keel::i32 refine_default)
         const Value &v = opts.field("Events");
         if (!v.isEmpty()) o.events_fn = v;
     }
+    if (opts.hasField("Mass")) {
+        const Value &v = opts.field("Mass");
+        if (!v.isEmpty()) o.mass = v;
+    }
+    o.m_state_dependence.assign("none");
+    if (opts.hasField("MStateDependence")) {
+        const Value &v = opts.field("MStateDependence");
+        if (v.isText()) {
+            o.m_state_dependence = v.toString();
+            o.m_state_dependence.to_ascii_lower_in_place();
+        }
+    }
     return o;
 }
 
