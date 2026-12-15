@@ -6,6 +6,7 @@
 #include <stem/ode.h>
 #include <numkit/ode.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/struct_ops.hpp>
 
 namespace numkit::ode {
 
@@ -24,8 +25,8 @@ Value solveBvpCore(bool isBvp5c, const Value &odefun, const Value &bcfun,
                     0, 0, who, "", keel::format("numkit:{}:badInit", who));
     }
 
-    const Value *xPtr = solinit.tryField("x");
-    const Value *yPtr = solinit.tryField("y");
+    const Value *xPtr = structs::tryField(solinit, "x");
+    const Value *yPtr = structs::tryField(solinit, "y");
     if (!xPtr || !yPtr) {
         throw Error(keel::format("{}: solinit must have fields x and y", who),
                     0, 0, who, "", keel::format("numkit:{}:badInit", who));
@@ -35,7 +36,7 @@ Value solveBvpCore(bool isBvp5c, const Value &odefun, const Value &bcfun,
     const keel::ArrayRef<Value> extra = (opts.size() > 1u) ? opts.slice(1u) : keel::ArrayRef<Value>{};
     const detail::OdeOpts o = detail::readOpts(optVal, 1);
 
-    const Value *pPtr = solinit.tryField("parameters");
+    const Value *pPtr = structs::tryField(solinit, "parameters");
     const bool hasParams = (pPtr != nullptr && !pPtr->isEmpty());
     const keel::usize np = hasParams ? pPtr->numel() : 0u;
     const keel::usize nMesh = xPtr->numel();

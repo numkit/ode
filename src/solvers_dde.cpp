@@ -6,6 +6,7 @@
 #include <stem/ode.h>
 #include <numkit/ode.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/struct_ops.hpp>
 
 namespace numkit::ode {
 
@@ -57,7 +58,7 @@ Value dde23(const Value &ddefun, const Value &lagsVal, const Value &history,
         ha.append(extra);
         dim = ctx->callFunctionHandle(hfn, ha.as_ref()).numel();
     } else if (history.isStruct()) {
-        const Value *ypPtr = history.tryField("y");
+        const Value *ypPtr = structs::tryField(history, "y");
         dim = ypPtr ? ypPtr->dims().rows() : 0u;
     } else {
         argcheck::requireNumericOrLogical(history, "dde23", "history", 3, argcheck::Attr::Real | argcheck::Attr::Nonempty);
@@ -97,7 +98,7 @@ Value dde23(const Value &ddefun, const Value &lagsVal, const Value &history,
         detail::throwSolverError("dde23", solRes.error().code, kopts.max_steps);
     }
     Value sol = detail::makeOdeSolStruct(*solRes, "dde23", mr);
-    sol.setField(0, "history", history);
+    structs::setField(sol, 0, "history", history);
     return sol;
 }
 
@@ -111,9 +112,9 @@ void deval(const Value &solArg, const Value &tintArg, const Value &idxVal,
         throw Error("deval: first argument must be an ODE/BVP/DDE solution structure",
                     0, 0, "deval", "", "numkit:deval:notStruct");
     }
-    const Value *xPtr = sol.tryField("x");
-    const Value *yPtr = sol.tryField("y");
-    const Value *ypPtr = sol.tryField("yp");
+    const Value *xPtr = structs::tryField(sol, "x");
+    const Value *yPtr = structs::tryField(sol, "y");
+    const Value *ypPtr = structs::tryField(sol, "yp");
     if (!xPtr || !yPtr || !ypPtr) {
         throw Error("deval: solution structure must contain fields x, y, and yp",
                     0, 0, "deval", "", "numkit:deval:badStruct");

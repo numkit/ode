@@ -10,6 +10,7 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/struct_ops.hpp>
 
 namespace numkit::ode::detail {
 
@@ -116,14 +117,14 @@ inline void buildBvpInitGrid(const Value &x, const Value &yinit, const Value &pa
         }
     }
 
-    solOut = Value::structure(mr);
-    solOut.setField(0, "x", fromRow(xv.as_ref(), mr));
-    solOut.setField(0, "y", keel::move(Y));
-    solOut.setField(0, "solver", Value::fromString("bvpinit", mr));
+    solOut = numkit::structs::create(mr);
+    numkit::structs::setField(solOut, 0, "x", fromRow(xv.as_ref(), mr));
+    numkit::structs::setField(solOut, 0, "y", keel::move(Y));
+    numkit::structs::setField(solOut, 0, "solver", Value::fromString("bvpinit", mr));
     if (hasParams) {
         keel::Array<keel::f64> pv(params.numel(), scratch.allocator());
         params.copyAsDouble(pv.data());
-        solOut.setField(0, "parameters", fromCol(pv.as_ref(), mr));
+        numkit::structs::setField(solOut, 0, "parameters", fromCol(pv.as_ref(), mr));
     }
 }
 
@@ -135,12 +136,12 @@ inline Value buildBvpResultStruct(const stem::ode::Solution &sol, const char *so
     Value yFull = transposeColMajorToValue(sol.y.as_ref(), m, dTot, mr);
     Value ypFull = transposeColMajorToValue(sol.yp.as_ref(), m, dTot, mr);
 
-    Value st = Value::structure(mr);
-    st.setField(0, "solver", Value::fromString(solverName, mr));
-    st.setField(0, "x", fromRow(sol.t.as_ref(), mr));
+    Value st = numkit::structs::create(mr);
+    numkit::structs::setField(st, 0, "solver", Value::fromString(solverName, mr));
+    numkit::structs::setField(st, 0, "x", fromRow(sol.t.as_ref(), mr));
     if (np == 0u) {
-        st.setField(0, "y", keel::move(yFull));
-        st.setField(0, "yp", keel::move(ypFull));
+        numkit::structs::setField(st, 0, "y", keel::move(yFull));
+        numkit::structs::setField(st, 0, "yp", keel::move(ypFull));
         return st;
     }
     Value Y = Value::matrix(dOrig, m, ValueType::DOUBLE, mr);
@@ -153,9 +154,9 @@ inline Value buildBvpResultStruct(const stem::ode::Solution &sol, const char *so
     }
     Value P = Value::matrix(np, 1u, ValueType::DOUBLE, mr);
     if (m > 0u) keel::copy_n(yf + (m - 1u) * dTot + dOrig, np, P.doubleDataMut());
-    st.setField(0, "y", keel::move(Y));
-    st.setField(0, "yp", keel::move(YP));
-    st.setField(0, "parameters", keel::move(P));
+    numkit::structs::setField(st, 0, "y", keel::move(Y));
+    numkit::structs::setField(st, 0, "yp", keel::move(YP));
+    numkit::structs::setField(st, 0, "parameters", keel::move(P));
     return st;
 }
 

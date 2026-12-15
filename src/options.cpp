@@ -9,6 +9,7 @@
 #include <numkit/ode.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/struct_ops.hpp>
 
 namespace numkit::ode {
 
@@ -20,8 +21,8 @@ OdeOpts readOpts(const Value &opts, keel::i32 refine_default)
     o.refine = refine_default;
     if (opts.isEmpty() || !opts.isStruct()) return o;
     auto getDouble = [&](const char *name, keel::f64 def) -> keel::f64 {
-        if (opts.hasField(name)) {
-            const Value &v = opts.field(name);
+        if (structs::hasField(opts, name)) {
+            const Value &v = structs::field(opts, name);
             if (!v.isEmpty()) return v.toScalar();
         }
         return def;
@@ -29,31 +30,31 @@ OdeOpts readOpts(const Value &opts, keel::i32 refine_default)
     o.rel_tol      = getDouble("RelTol", 1e-3);
     o.max_step     = getDouble("MaxStep", keel::Limits<keel::f64>::infinity());
     o.initial_step = getDouble("InitialStep", 0.0);
-    if (opts.hasField("Refine")) {
-        const Value &v = opts.field("Refine");
+    if (structs::hasField(opts, "Refine")) {
+        const Value &v = structs::field(opts, "Refine");
         if (!v.isEmpty()) {
             const keel::f64 r = v.toScalar();
             o.refine = (r >= 1.0) ? keel::as<keel::i32>(r) : 1;
         }
     }
-    if (opts.hasField("AbsTol")) {
-        const Value &v = opts.field("AbsTol");
+    if (structs::hasField(opts, "AbsTol")) {
+        const Value &v = structs::field(opts, "AbsTol");
         if (!v.isEmpty()) {
             o.abs_tol.resize(v.numel());
             v.copyAsDouble(o.abs_tol.data());
         }
     }
-    if (opts.hasField("Events")) {
-        const Value &v = opts.field("Events");
+    if (structs::hasField(opts, "Events")) {
+        const Value &v = structs::field(opts, "Events");
         if (!v.isEmpty()) o.events_fn = v;
     }
-    if (opts.hasField("Mass")) {
-        const Value &v = opts.field("Mass");
+    if (structs::hasField(opts, "Mass")) {
+        const Value &v = structs::field(opts, "Mass");
         if (!v.isEmpty()) o.mass = v;
     }
     o.m_state_dependence.assign("none");
-    if (opts.hasField("MStateDependence")) {
-        const Value &v = opts.field("MStateDependence");
+    if (structs::hasField(opts, "MStateDependence")) {
+        const Value &v = structs::field(opts, "MStateDependence");
         if (v.isText()) {
             o.m_state_dependence = v.toString();
             o.m_state_dependence.to_ascii_lower_in_place();
@@ -84,7 +85,7 @@ const char *canonicalName(keel::StringRef raw)
 
 Value defaultStruct(keel::Allocator *mr)
 {
-    return Value::structureWithFields(
+    return structs::createWithFields(
         keel::ArrayRef<const char *const>(kOptionNames, kNumOptions), Value::Empty, mr);
 }
 
@@ -95,8 +96,7 @@ Value odeset(keel::ArrayRef<Value> args, keel::Allocator *mr)
     Value out = defaultStruct(mr);
     argcheck::ArgParser parser(args, "odeset", 1u);
     parser.consumeLeadingStructs([&](const Value &src) {
-        out.mergeStructFields(
-            src, keel::ArrayRef<const char *const>(kOptionNames, kNumOptions), false);
+        structs::mergeFields(out, src, keel::ArrayRef<const char *const>(kOptionNames, kNumOptions), false);
     });
     parser.forEachRawNvPair([&](keel::StringRef raw, const Value &val) {
         const char *name = canonicalName(raw);
@@ -104,7 +104,7 @@ Value odeset(keel::ArrayRef<Value> args, keel::Allocator *mr)
             throw Error(keel::format("odeset: unknown option '{}'", raw),
                         0, 0, "odeset", "", "numkit:odeset:badName");
         }
-        out.field(name) = val;
+        structs::fieldMut(out, name) = val;
     }, "badArg", "unpaired");
     return out;
 }
@@ -127,7 +127,7 @@ Value odeget(const Value &opts, const Value &name, const Value &default_v, keel:
     const keel::StringRef rawRef =
         argcheck::expectedTextScalar(name, 2, "name", "odeget", "mustBeTextScalar");
 
-    if (const Value *v = opts.tryField(rawRef)) {
+    if (const Value *v = structs::tryField(opts, rawRef)) {
         return !v->isEmpty() ? *v : (default_v.isUnset() ? Value::Empty : default_v);
     }
 
@@ -150,7 +150,7 @@ Value odeget(const Value &opts, const Value &name, const Value &default_v, keel:
                     0, 0, "odeget", "", "numkit:odeget:ambiguousName");
     }
 
-    if (const Value *v = opts.tryField(kOptionNames[hit])) {
+    if (const Value *v = structs::tryField(opts, kOptionNames[hit])) {
         if (!v->isEmpty()) return *v;
     }
     return default_v.isUnset() ? Value::Empty : default_v;
