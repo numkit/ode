@@ -5,6 +5,7 @@
 #include <keel/core.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
+#include <keel/array.h>
 
 #include <numkit/ode.hpp>
 #include <numkit/sys/plugin.hpp>
@@ -69,8 +70,8 @@ TEST(OdeCppApi, Ode45ExponentialDecayFnHandle)
         outs[0] = Value::scalar(-0.5 * args[1].toScalar(), mr);
     };
     Value tspan = Value::matrix(1, 2, ValueType::DOUBLE);
-    tspan.doubleDataMut()[0] = 0.0;
-    tspan.doubleDataMut()[1] = 2.0;
+    tspan.dataMut<keel::f64>()[0] = 0.0;
+    tspan.dataMut<keel::f64>()[1] = 2.0;
     Value y0 = Value::scalar(3.0);
 
     Value optArgs[2] = { Value::fromString("RelTol"), Value::scalar(1e-8) };
@@ -80,25 +81,25 @@ TEST(OdeCppApi, Ode45ExponentialDecayFnHandle)
     ASSERT_GT(t.numel(), 2u);
     EXPECT_EQ(y.dims().rows(), t.numel());
     EXPECT_EQ(y.dims().cols(), 1u);
-    const keel::f64 yEnd = y.doubleData()[y.numel() - 1u];
+    const keel::f64 yEnd = y.data<keel::f64>()[y.numel() - 1u];
     EXPECT_NEAR(yEnd, 3.0 * std::exp(-1.0), 1e-6);
 }
 
 TEST(OdeCppApi, Ode23HarmonicOscillatorFnHandle)
 {
     auto rhs = [](keel::ArrayRef<Value> args, keel::MutArrayRef<Value> outs, keel::Allocator *mr) {
-        const keel::f64 *yv = args[1].doubleData();
+        const keel::f64 *yv = args[1].data<keel::f64>();
         Value out = Value::matrix(2, 1, ValueType::DOUBLE, mr);
-        out.doubleDataMut()[0] = yv[1];
-        out.doubleDataMut()[1] = -yv[0];
+        out.dataMut<keel::f64>()[0] = yv[1];
+        out.dataMut<keel::f64>()[1] = -yv[0];
         outs[0] = keel::move(out);
     };
     Value tspan = Value::matrix(1, 2, ValueType::DOUBLE);
-    tspan.doubleDataMut()[0] = 0.0;
-    tspan.doubleDataMut()[1] = 1.0;
+    tspan.dataMut<keel::f64>()[0] = 0.0;
+    tspan.dataMut<keel::f64>()[1] = 1.0;
     Value y0 = Value::matrix(2, 1, ValueType::DOUBLE);
-    y0.doubleDataMut()[0] = 1.0;
-    y0.doubleDataMut()[1] = 0.0;
+    y0.dataMut<keel::f64>()[0] = 1.0;
+    y0.dataMut<keel::f64>()[1] = 0.0;
 
     Value optArgs[2] = { Value::fromString("RelTol"), Value::scalar(1e-6) };
     Value opts = ode::odeset(keel::ArrayRef<Value>(optArgs, 2));
@@ -108,8 +109,8 @@ TEST(OdeCppApi, Ode23HarmonicOscillatorFnHandle)
     ASSERT_GT(m, 2u);
     EXPECT_EQ(y.dims().rows(), m);
     EXPECT_EQ(y.dims().cols(), 2u);
-    EXPECT_NEAR(y.doubleData()[m - 1u], std::cos(1.0), 1e-4);
-    EXPECT_NEAR(y.doubleData()[2u * m - 1u], -std::sin(1.0), 1e-4);
+    EXPECT_NEAR(y.data<keel::f64>()[m - 1u], std::cos(1.0), 1e-4);
+    EXPECT_NEAR(y.data<keel::f64>()[2u * m - 1u], -std::sin(1.0), 1e-4);
 }
 
 TEST(OdeCppApi, InstallAndPluginContextDispatch)
@@ -122,14 +123,14 @@ TEST(OdeCppApi, InstallAndPluginContextDispatch)
     ASSERT_NE(eget, nullptr);
 
     Value tspan = Value::matrix(1, 2, ValueType::DOUBLE);
-    tspan.doubleDataMut()[0] = 0.0;
-    tspan.doubleDataMut()[1] = 1.0;
+    tspan.dataMut<keel::f64>()[0] = 0.0;
+    tspan.dataMut<keel::f64>()[1] = 1.0;
 
     Value outs[2];
     ode::ode45(Value::fromString("decay"), tspan, Value::scalar(2.0), Value(), &ctx, keel::MutArrayRef<Value>(outs, 2));
     const keel::usize m = outs[0].numel();
     ASSERT_GT(m, 2u);
-    EXPECT_NEAR(outs[1].doubleData()[m - 1u], 2.0 * std::exp(-2.0), 1e-3);
+    EXPECT_NEAR(outs[1].data<keel::f64>()[m - 1u], 2.0 * std::exp(-2.0), 1e-3);
 
     EXPECT_THROW(ode::ode23(Value::fromString("decay"), tspan, Value::scalar(2.0), Value(), static_cast<PluginContext *>(nullptr), keel::MutArrayRef<Value>(outs, 2)), Error);
 }

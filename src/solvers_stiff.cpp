@@ -12,6 +12,7 @@
 #include <numkit/ode.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::ode {
 
@@ -29,7 +30,7 @@ void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
     keel::Array<keel::c64> c_scratch(d, mr);
     keel::Array<keel::f64> y_init(2u * d, mr);
     if (d > 0u) {
-        y0.copyAsComplex(c_scratch.data());
+        coerce::copyAsComplex(y0, c_scratch.data());
         keel::vmath::unpack_complex<keel::f64>(
             c_scratch.data(), y_init.data(), y_init.data() + d, d);
     }
@@ -55,7 +56,7 @@ void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
         Value yv = createComplexMatrixUninit(d, 1u, mr);
         if (d > 0u) {
             keel::vmath::pack_complex<keel::f64>(
-                y.data(), y.data() + d, yv.complexDataMut(), d);
+                y.data(), y.data() + d, yv.dataMut<keel::c64>(), d);
         }
         return yv;
     };
@@ -82,7 +83,7 @@ void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
                         0, 0, solver, "", keel::format("numkit:{}:badRhsSize", solver));
         }
         if (d > 0u) {
-            out_buf.copyAsComplex(c_scratch.data());
+            coerce::copyAsComplex(out_buf, c_scratch.data());
             keel::vmath::unpack_complex<keel::f64>(
                 c_scratch.data(), dydt.data(), dydt.data() + d, d);
         }
@@ -105,7 +106,7 @@ void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
     Value y_val = createComplexMatrixUninit(m, d, mr);
     if (m * d > 0u) {
         keel::vmath::pack_complex<keel::f64>(
-            sol.y.data(), sol.y.data() + m * d, y_val.complexDataMut(), m * d);
+            sol.y.data(), sol.y.data() + m * d, y_val.dataMut<keel::c64>(), m * d);
     }
     outs[0] = keel::move(t_val);
     if (outs.size() >= 2u) outs[1] = keel::move(y_val);
@@ -117,7 +118,7 @@ void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
             Value ye_val = createComplexMatrix(me, d, mr);
             if (me * d > 0u) {
                 keel::vmath::pack_complex<keel::f64>(
-                    sol.ye.data(), sol.ye.data() + me * d, ye_val.complexDataMut(), me * d);
+                    sol.ye.data(), sol.ye.data() + me * d, ye_val.dataMut<keel::c64>(), me * d);
             }
             outs[3] = keel::move(ye_val);
         }

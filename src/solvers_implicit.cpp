@@ -6,6 +6,7 @@
 #include <stem/ode.h>
 #include <numkit/ode.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::ode {
 
@@ -32,8 +33,8 @@ void decic(const Value &odefun, const Value &t0Val, const Value &y0Val, const Va
     keel::Allocator *sa = scratch.allocator();
     keel::Array<keel::f64> y0(n, sa), yp0(n, sa);
     keel::Array<keel::u8> fy(n, sa), fyp(n, sa);
-    y0Val.copyAsDouble(y0.data());
-    yp0Val.copyAsDouble(yp0.data());
+    coerce::copyAsDouble(y0Val, y0.data());
+    coerce::copyAsDouble(yp0Val, yp0.data());
     detail::readFixedFlags(fixedY0Val, n, fy, sa);
     detail::readFixedFlags(fixedYp0Val, n, fyp, sa);
 
@@ -51,7 +52,7 @@ void decic(const Value &odefun, const Value &t0Val, const Value &y0Val, const Va
         a.append(extra);
         const Value r = ctx->callFunctionHandle(fn, a.as_ref());
         if ((!r.isNumeric() && !r.isLogical()) || r.numel() != resOut.size()) return false;
-        if (!resOut.empty()) r.copyAsDouble(resOut.data());
+        if (!resOut.empty()) coerce::copyAsDouble(r, resOut.data());
         return true;
     };
 
@@ -90,8 +91,8 @@ void ode15i(const Value &odefun, const Value &tspan, const Value &y0Val, const V
     keel::Allocator *sa = scratch.allocator();
     keel::Array<keel::f64> ts(sa), y0(n, sa), yp0(n, sa);
     detail::readVecDoubles(tspan, ts, sa);
-    y0Val.copyAsDouble(y0.data());
-    yp0Val.copyAsDouble(yp0.data());
+    coerce::copyAsDouble(y0Val, y0.data());
+    coerce::copyAsDouble(yp0Val, yp0.data());
 
     stem::ode::Options kopts;
     kopts.rel_tol = o.rel_tol;
@@ -110,7 +111,7 @@ void ode15i(const Value &odefun, const Value &tspan, const Value &y0Val, const V
         a.append(extra);
         const Value r = ctx->callFunctionHandle(fn, a.as_ref());
         if ((!r.isNumeric() && !r.isLogical()) || r.numel() != resOut.size()) return false;
-        if (!resOut.empty()) r.copyAsDouble(resOut.data());
+        if (!resOut.empty()) coerce::copyAsDouble(r, resOut.data());
         return true;
     };
 

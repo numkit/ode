@@ -8,6 +8,7 @@
 #include <numkit/value/fn_handle.hpp>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/struct_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::ode::detail {
 
@@ -59,7 +60,7 @@ inline Value transposeColMajorToValue(keel::ArrayRef<keel::f64> matMxD,
 {
     Value out = Value::matrix(d, m, ValueType::DOUBLE, mr);
     if (m * d == 0u || matMxD.size() < m * d) return out;
-    keel::f64 *dst = out.doubleDataMut();
+    keel::f64 *dst = out.dataMut<keel::f64>();
     for (keel::usize step = 0u; step < m; ++step) {
         for (keel::usize comp = 0u; comp < d; ++comp) {
             dst[step * d + comp] = matMxD[comp * m + step];
@@ -74,7 +75,7 @@ inline Value transposeValueToColMajorMat(const Value &matDxM, keel::usize d, kee
     outBuf.resize(m * d);
     if (m * d == 0u) return Value();
     keel::Array<keel::f64> src(m * d, mr);
-    matDxM.copyAsDouble(src.data());
+    numkit::coerce::copyAsDouble(matDxM, src.data());
     for (keel::usize step = 0u; step < m; ++step) {
         for (keel::usize comp = 0u; comp < d; ++comp) {
             outBuf[comp * m + step] = src[step * d + comp];

@@ -10,6 +10,7 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/struct_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::ode {
 
@@ -41,7 +42,7 @@ OdeOpts readOpts(const Value &opts, keel::i32 refine_default)
         const Value &v = structs::field(opts, "AbsTol");
         if (!v.isEmpty()) {
             o.abs_tol.resize(v.numel());
-            v.copyAsDouble(o.abs_tol.data());
+            coerce::copyAsDouble(v, o.abs_tol.data());
         }
     }
     if (structs::hasField(opts, "Events")) {

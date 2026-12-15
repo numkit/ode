@@ -7,6 +7,7 @@
 #include <numkit/ode.hpp>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/struct_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::ode {
 
@@ -45,7 +46,7 @@ Value dde23(const Value &ddefun, const Value &lagsVal, const Value &history,
             hVal = history;
         }
         if ((!hVal.isNumeric() && !hVal.isLogical()) || hVal.numel() != yOut.size()) return false;
-        hVal.copyAsDouble(yOut.data());
+        coerce::copyAsDouble(hVal, yOut.data());
         return true;
     };
 
@@ -79,7 +80,7 @@ Value dde23(const Value &ddefun, const Value &lagsVal, const Value &history,
     auto ddeFn = [&](keel::f64 t, keel::ArrayRef<keel::f64> y,
                      keel::MatRef<keel::f64> zLags, keel::MutArrayRef<keel::f64> dydt) -> bool {
         Value zVal = Value::matrix(zLags.rows(), zLags.cols(), ValueType::DOUBLE, mr);
-        if (!zLags.empty()) keel::copy_n(zLags.data(), zLags.size(), zVal.doubleDataMut());
+        if (!zLags.empty()) keel::copy_n(zLags.data(), zLags.size(), zVal.dataMut<keel::f64>());
         keel::Array<Value> a(sa);
         a.reserve(3u + extra.size());
         a.push_back(Value::scalar(t, mr));
@@ -88,7 +89,7 @@ Value dde23(const Value &ddefun, const Value &lagsVal, const Value &history,
         a.append(extra);
         const Value r = ctx->callFunctionHandle(fn, a.as_ref());
         if ((!r.isNumeric() && !r.isLogical()) || r.numel() != dydt.size()) return false;
-        r.copyAsDouble(dydt.data());
+        coerce::copyAsDouble(r, dydt.data());
         return true;
     };
 

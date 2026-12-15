@@ -11,6 +11,7 @@
 #include <numkit/value/error.hpp>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/struct_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::ode::detail {
 
@@ -18,7 +19,7 @@ inline void readVecDoubles(const Value &v, keel::Array<keel::f64> &out, keel::Al
 {
     const keel::usize n = v.numel();
     out.resize(n);
-    if (n > 0u) v.copyAsDouble(out.data());
+    if (n > 0u) numkit::coerce::copyAsDouble(v, out.data());
 }
 
 inline void readFixedFlags(const Value &v, keel::usize n, keel::Array<keel::u8> &out,
@@ -28,7 +29,7 @@ inline void readFixedFlags(const Value &v, keel::usize n, keel::Array<keel::u8> 
     keel::fill(out.begin(), out.end(), keel::u8{0u});
     if (v.isUnset() || v.isEmpty()) return;
     keel::Array<keel::f64> tmp(v.numel(), alloc);
-    v.copyAsDouble(tmp.data());
+    numkit::coerce::copyAsDouble(v, tmp.data());
     const keel::usize m = keel::min(n, tmp.size());
     for (keel::usize i = 0u; i < m; ++i) {
         out[i] = (tmp[i] != 0.0) ? keel::u8{1u} : keel::u8{0u};
@@ -46,7 +47,7 @@ inline void extractIndexRows(const Value &idxVal, keel::usize d,
     }
     const keel::usize k = idxVal.numel();
     keel::Array<keel::f64> raw(k, alloc);
-    idxVal.copyAsDouble(raw.data());
+    numkit::coerce::copyAsDouble(idxVal, raw.data());
     idxOut.reserve(k);
     for (keel::usize i = 0u; i < k; ++i) {
         const keel::isize row1 = keel::as<keel::isize>(raw[i]);
@@ -65,7 +66,7 @@ inline Value sliceMatRowsToValue(keel::MatRef<keel::f64> sxMxD,
     const keel::usize nt = sxMxD.rows();
     const keel::usize nOut = compIdx.size();
     Value out = Value::matrix(nOut, nt, ValueType::DOUBLE, mr);
-    keel::f64 *dst = out.doubleDataMut();
+    keel::f64 *dst = out.dataMut<keel::f64>();
     for (keel::usize j = 0u; j < nt; ++j) {
         for (keel::usize i = 0u; i < nOut; ++i) {
             dst[j * nOut + i] = sxMxD(j, compIdx[i]);
@@ -80,7 +81,7 @@ inline void buildBvpInitGrid(const Value &x, const Value &yinit, const Value &pa
     const keel::usize m = x.numel();
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> xv(m, scratch.allocator());
-    if (m > 0u) x.copyAsDouble(xv.data());
+    if (m > 0u) numkit::coerce::copyAsDouble(x, xv.data());
 
     const bool hasParams = !params.isUnset() && !params.isEmpty();
     Value Y;
@@ -92,7 +93,7 @@ inline void buildBvpInitGrid(const Value &x, const Value &yinit, const Value &pa
         const keel::usize d = y0.numel();
         Y = Value::matrix(d, m, ValueType::DOUBLE, mr);
         if (d > 0u && m > 0u) {
-            y0.copyAsDouble(Y.doubleDataMut());
+            numkit::coerce::copyAsDouble(y0, Y.dataMut<keel::f64>());
             for (keel::usize k = 1u; k < m; ++k) {
                 args[0] = Value::scalar(xv[k], mr);
                 const Value yk = ctx->callFunctionHandle(yfn, keel::ArrayRef<Value>(args, na));
@@ -100,20 +101,20 @@ inline void buildBvpInitGrid(const Value &x, const Value &yinit, const Value &pa
                     throw Error("bvpinit: yinit returned inconsistent vector length",
                                 0, 0, "bvpinit", "", "numkit:bvpinit:badShape");
                 }
-                yk.copyAsDouble(Y.doubleDataMut() + k * d);
+                numkit::coerce::copyAsDouble(yk, Y.dataMut<keel::f64>() + k * d);
             }
         }
     } else if (yinit.dims().cols() == m && yinit.dims().rows() >= 1u && yinit.numel() > m) {
         const keel::usize d = yinit.dims().rows();
         Y = Value::matrix(d, m, ValueType::DOUBLE, mr);
-        yinit.copyAsDouble(Y.doubleDataMut());
+        numkit::coerce::copyAsDouble(yinit, Y.dataMut<keel::f64>());
     } else {
         const keel::usize d = yinit.numel();
         keel::Array<keel::f64> col(d, scratch.allocator());
-        if (d > 0u) yinit.copyAsDouble(col.data());
+        if (d > 0u) numkit::coerce::copyAsDouble(yinit, col.data());
         Y = Value::matrix(d, m, ValueType::DOUBLE, mr);
         for (keel::usize k = 0u; k < m; ++k) {
-            if (d > 0u) keel::copy_n(col.data(), d, Y.doubleDataMut() + k * d);
+            if (d > 0u) keel::copy_n(col.data(), d, Y.dataMut<keel::f64>() + k * d);
         }
     }
 
@@ -123,7 +124,7 @@ inline void buildBvpInitGrid(const Value &x, const Value &yinit, const Value &pa
     numkit::structs::setField(solOut, 0, "solver", Value::fromString("bvpinit", mr));
     if (hasParams) {
         keel::Array<keel::f64> pv(params.numel(), scratch.allocator());
-        params.copyAsDouble(pv.data());
+        numkit::coerce::copyAsDouble(params, pv.data());
         numkit::structs::setField(solOut, 0, "parameters", fromCol(pv.as_ref(), mr));
     }
 }
@@ -146,14 +147,14 @@ inline Value buildBvpResultStruct(const stem::ode::Solution &sol, const char *so
     }
     Value Y = Value::matrix(dOrig, m, ValueType::DOUBLE, mr);
     Value YP = Value::matrix(dOrig, m, ValueType::DOUBLE, mr);
-    const keel::f64 *yf = yFull.doubleData();
-    const keel::f64 *ypf = ypFull.doubleData();
+    const keel::f64 *yf = yFull.data<keel::f64>();
+    const keel::f64 *ypf = ypFull.data<keel::f64>();
     for (keel::usize k = 0u; k < m; ++k) {
-        keel::copy_n(yf + k * dTot, dOrig, Y.doubleDataMut() + k * dOrig);
-        keel::copy_n(ypf + k * dTot, dOrig, YP.doubleDataMut() + k * dOrig);
+        keel::copy_n(yf + k * dTot, dOrig, Y.dataMut<keel::f64>() + k * dOrig);
+        keel::copy_n(ypf + k * dTot, dOrig, YP.dataMut<keel::f64>() + k * dOrig);
     }
     Value P = Value::matrix(np, 1u, ValueType::DOUBLE, mr);
-    if (m > 0u) keel::copy_n(yf + (m - 1u) * dTot + dOrig, np, P.doubleDataMut());
+    if (m > 0u) keel::copy_n(yf + (m - 1u) * dTot + dOrig, np, P.dataMut<keel::f64>());
     numkit::structs::setField(st, 0, "y", keel::move(Y));
     numkit::structs::setField(st, 0, "yp", keel::move(YP));
     numkit::structs::setField(st, 0, "parameters", keel::move(P));

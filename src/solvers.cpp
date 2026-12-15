@@ -16,6 +16,7 @@
 #include <numkit/sys/plugin.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::ode {
 
@@ -40,13 +41,13 @@ void fillEventSink(const char *solver, const Value &events_fn,
     const Value &val_v = ev_outs[0];
     const keel::usize ne = val_v.numel();
     sink.value.resize(ne);
-    if (ne > 0) val_v.copyAsDouble(sink.value.data());
+    if (ne > 0) coerce::copyAsDouble(val_v, sink.value.data());
     sink.isterminal.assign(ne, 0.0);
     if (ev_outs.size() >= 2 && !ev_outs[1].isEmpty()) {
         if (ev_outs[1].numel() == 1u) {
             sink.isterminal.assign(ne, ev_outs[1].toScalar());
         } else if (ev_outs[1].numel() == ne) {
-            ev_outs[1].copyAsDouble(sink.isterminal.data());
+            coerce::copyAsDouble(ev_outs[1], sink.isterminal.data());
         } else {
             throw Error(keel::format("{}: Events isterminal size mismatch", solver),
                         0, 0, solver, "", keel::format("numkit:{}:badEventsSize", solver));
@@ -57,7 +58,7 @@ void fillEventSink(const char *solver, const Value &events_fn,
         if (ev_outs[2].numel() == 1u) {
             sink.direction.assign(ne, ev_outs[2].toScalar());
         } else if (ev_outs[2].numel() == ne) {
-            ev_outs[2].copyAsDouble(sink.direction.data());
+            coerce::copyAsDouble(ev_outs[2], sink.direction.data());
         } else {
             throw Error(keel::format("{}: Events direction size mismatch", solver),
                         0, 0, solver, "", keel::format("numkit:{}:badEventsSize", solver));
@@ -92,7 +93,7 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
     }
 
     keel::Array<keel::f64> ts(nspan, mr);
-    tspan.copyAsDouble(ts.data());
+    coerce::copyAsDouble(tspan, ts.data());
     switch (stem::ode::validate_tspan(keel::ArrayRef<keel::f64>(ts.data(), nspan))) {
     case stem::ode::TspanIssue::Ok:
         break;
@@ -125,7 +126,7 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
     }
 
     keel::Array<keel::f64> y_init(d, mr);
-    if (d > 0) y0.copyAsDouble(y_init.data());
+    if (d > 0) coerce::copyAsDouble(y0, y_init.data());
 
     stem::ode::Options kopts;
     kopts.rel_tol = O.rel_tol;
@@ -168,7 +169,7 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
             if (d > 0u) {
                 constMassLu.resize(d * d);
                 constMassPiv.resize(d);
-                O.mass.copyAsDouble(constMassLu.data());
+                coerce::copyAsDouble(O.mass, constMassLu.data());
                 if (!keel::vmath::all_finite(constMassLu.data(), d * d)) {
                     throw Error(keel::format("{}: Mass matrix must contain finite entries", solver),
                                 0, 0, solver, "", keel::format("numkit:{}:badMassValue", solver));
@@ -215,7 +216,7 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
             promote_complex = true;
             return false;
         }
-        if (dim > 0) out_buf.copyAsDouble(dydt.data());
+        if (dim > 0) coerce::copyAsDouble(out_buf, dydt.data());
 
         if (hasConstMass && dim > 0u) {
             if (!keel::linalg::lapack::lu_solve(keel::linalg::MatrixTranspose::NoTrans,
@@ -250,7 +251,7 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
                 throw Error(keel::format("{}: Mass function must return a real {}x{} matrix", solver, dim, dim),
                             0, 0, solver, "", keel::format("numkit:{}:badMassSize", solver));
             }
-            mVal.copyAsDouble(dynMassLu.data());
+            coerce::copyAsDouble(mVal, dynMassLu.data());
             if (!keel::vmath::all_finite(dynMassLu.data(), dim * dim)) {
                 throw Error(keel::format("{}: Mass matrix must contain finite entries", solver),
                             0, 0, solver, "", keel::format("numkit:{}:badMassValue", solver));

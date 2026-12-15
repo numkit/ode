@@ -7,6 +7,7 @@
 #include <numkit/ode.hpp>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/struct_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::ode {
 
@@ -48,7 +49,7 @@ Value solveBvpCore(bool isBvp5c, const Value &odefun, const Value &bcfun,
     keel::Array<keel::f64> xInit(sa), yOrigCol(sa), yAugInit(nMesh * dTot, sa), pInit(np, sa);
     detail::readVecDoubles(*xPtr, xInit, sa);
     detail::transposeValueToColMajorMat(*yPtr, d, nMesh, sa, yOrigCol);
-    if (np > 0u) pPtr->copyAsDouble(pInit.data());
+    if (np > 0u) coerce::copyAsDouble(*pPtr, pInit.data());
     keel::copy_n(yOrigCol.data(), nMesh * d, yAugInit.data());
 
     if (np > 0u) {
@@ -69,7 +70,7 @@ Value solveBvpCore(bool isBvp5c, const Value &odefun, const Value &bcfun,
         a.append(extra);
         const Value r = ctx->callFunctionHandle(odeFnVal, a.as_ref());
         if ((!r.isNumeric() && !r.isLogical()) || r.numel() != d) return false;
-        r.copyAsDouble(dydx.data());
+        coerce::copyAsDouble(r, dydx.data());
         if (np > 0u) keel::fill(dydx.begin() + d, dydx.end(), 0.0);
         return true;
     };
@@ -84,7 +85,7 @@ Value solveBvpCore(bool isBvp5c, const Value &odefun, const Value &bcfun,
         a.append(extra);
         const Value r = ctx->callFunctionHandle(bcFnVal, a.as_ref());
         if ((!r.isNumeric() && !r.isLogical()) || r.numel() != dTot) return false;
-        r.copyAsDouble(resOut.data());
+        coerce::copyAsDouble(r, resOut.data());
         return true;
     };
 
