@@ -5,6 +5,7 @@
 #include <keel/array.h>
 #include <stem/ode.h>
 #include <numkit/ode.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::ode {
 
@@ -62,8 +63,8 @@ Value solveBvpCore(bool isBvp5c, const Value &odefun, const Value &bcfun,
         keel::Array<Value> a(sa);
         a.reserve((hasParams ? 3u : 2u) + extra.size());
         a.push_back(Value::scalar(x, mr));
-        a.push_back(Value::fromCol(yAug.slice(0u, d), mr));
-        if (hasParams) a.push_back(Value::fromCol(yAug.slice(d, np), mr));
+        a.push_back(fromCol(yAug.slice(0u, d), mr));
+        if (hasParams) a.push_back(fromCol(yAug.slice(d, np), mr));
         a.append(extra);
         const Value r = ctx->callFunctionHandle(odeFnVal, a.as_ref());
         if ((!r.isNumeric() && !r.isLogical()) || r.numel() != d) return false;
@@ -76,9 +77,9 @@ Value solveBvpCore(bool isBvp5c, const Value &odefun, const Value &bcfun,
                   keel::MutArrayRef<keel::f64> resOut) -> bool {
         keel::Array<Value> a(sa);
         a.reserve((hasParams ? 3u : 2u) + extra.size());
-        a.push_back(Value::fromCol(yaAug.slice(0u, d), mr));
-        a.push_back(Value::fromCol(ybAug.slice(0u, d), mr));
-        if (hasParams) a.push_back(Value::fromCol(yaAug.slice(d, np), mr));
+        a.push_back(fromCol(yaAug.slice(0u, d), mr));
+        a.push_back(fromCol(ybAug.slice(0u, d), mr));
+        if (hasParams) a.push_back(fromCol(yaAug.slice(d, np), mr));
         a.append(extra);
         const Value r = ctx->callFunctionHandle(bcFnVal, a.as_ref());
         if ((!r.isNumeric() && !r.isLogical()) || r.numel() != dTot) return false;

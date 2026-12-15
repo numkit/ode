@@ -6,6 +6,7 @@
 
 #include <numkit/sys/plugin.hpp>
 #include <numkit/value/fn_handle.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::ode::detail {
 
@@ -88,15 +89,15 @@ inline Value makeOdeSolStruct(const stem::ode::Solution &sol, const char *solver
     const keel::usize d = sol.dim;
     Value st = Value::structure(mr);
     st.setField(0, "solver", Value::fromString(solverName, mr));
-    st.setField(0, "x", Value::fromRow(sol.t.as_ref(), mr));
+    st.setField(0, "x", fromRow(sol.t.as_ref(), mr));
     st.setField(0, "y", transposeColMajorToValue(sol.y.as_ref(), m, d, mr));
     if (sol.yp.size() == m * d) {
         st.setField(0, "yp", transposeColMajorToValue(sol.yp.as_ref(), m, d, mr));
     }
     if (!sol.te.empty()) {
-        st.setField(0, "xe", Value::fromRow(sol.te.as_ref(), mr));
+        st.setField(0, "xe", fromRow(sol.te.as_ref(), mr));
         st.setField(0, "ye", transposeColMajorToValue(sol.ye.as_ref(), sol.te.size(), d, mr));
-        st.setField(0, "ie", Value::fromRow(sol.ie.as_ref(), mr));
+        st.setField(0, "ie", fromRow(sol.ie.as_ref(), mr));
     }
     return st;
 }

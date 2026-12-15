@@ -5,6 +5,7 @@
 #include <keel/array.h>
 #include <stem/ode.h>
 #include <numkit/ode.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::ode {
 
@@ -45,8 +46,8 @@ void decic(const Value &odefun, const Value &t0Val, const Value &y0Val, const Va
         keel::Array<Value> a(sa);
         a.reserve(3u + extra.size());
         a.push_back(Value::scalar(t, mr));
-        a.push_back(Value::fromCol(y, mr));
-        a.push_back(Value::fromCol(yp, mr));
+        a.push_back(fromCol(y, mr));
+        a.push_back(fromCol(yp, mr));
         a.append(extra);
         const Value r = ctx->callFunctionHandle(fn, a.as_ref());
         if ((!r.isNumeric() && !r.isLogical()) || r.numel() != resOut.size()) return false;
@@ -60,8 +61,8 @@ void decic(const Value &odefun, const Value &t0Val, const Value &y0Val, const Va
         throw Error("decic: failed to compute consistent initial conditions",
                     0, 0, "decic", "", "numkit:decic:failed");
     }
-    if (!outs.empty()) outs[0] = Value::fromCol(res->y0_mod.as_ref(), mr);
-    if (outs.size() >= 2u) outs[1] = Value::fromCol(res->yp0_mod.as_ref(), mr);
+    if (!outs.empty()) outs[0] = fromCol(res->y0_mod.as_ref(), mr);
+    if (outs.size() >= 2u) outs[1] = fromCol(res->yp0_mod.as_ref(), mr);
     if (outs.size() >= 3u) outs[2] = Value::scalar(res->resnorm, mr);
 }
 
@@ -104,8 +105,8 @@ void ode15i(const Value &odefun, const Value &tspan, const Value &y0Val, const V
         keel::Array<Value> a(sa);
         a.reserve(3u + extra.size());
         a.push_back(Value::scalar(t, mr));
-        a.push_back(Value::fromCol(y, mr));
-        a.push_back(Value::fromCol(yp, mr));
+        a.push_back(fromCol(y, mr));
+        a.push_back(fromCol(yp, mr));
         a.append(extra);
         const Value r = ctx->callFunctionHandle(fn, a.as_ref());
         if ((!r.isNumeric() && !r.isLogical()) || r.numel() != resOut.size()) return false;
@@ -124,8 +125,8 @@ void ode15i(const Value &odefun, const Value &tspan, const Value &y0Val, const V
         return;
     }
     const keel::usize m = solRes->num_points();
-    outs[0] = Value::fromCol(solRes->t.as_ref(), mr);
-    outs[1] = Value::fromBuffer(Dims(m, n), solRes->y.as_ref(), ValueType::DOUBLE, mr);
+    outs[0] = fromCol(solRes->t.as_ref(), mr);
+    outs[1] = fromBuffer(Dims(m, n), solRes->y.as_ref(), ValueType::DOUBLE, mr);
 }
 
 } // namespace numkit::ode

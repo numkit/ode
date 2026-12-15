@@ -9,6 +9,7 @@
 #include <numkit/ode.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::ode::detail {
 
@@ -116,13 +117,13 @@ inline void buildBvpInitGrid(const Value &x, const Value &yinit, const Value &pa
     }
 
     solOut = Value::structure(mr);
-    solOut.setField(0, "x", Value::fromRow(xv.as_ref(), mr));
+    solOut.setField(0, "x", fromRow(xv.as_ref(), mr));
     solOut.setField(0, "y", keel::move(Y));
     solOut.setField(0, "solver", Value::fromString("bvpinit", mr));
     if (hasParams) {
         keel::Array<keel::f64> pv(params.numel(), scratch.allocator());
         params.copyAsDouble(pv.data());
-        solOut.setField(0, "parameters", Value::fromCol(pv.as_ref(), mr));
+        solOut.setField(0, "parameters", fromCol(pv.as_ref(), mr));
     }
 }
 
@@ -136,7 +137,7 @@ inline Value buildBvpResultStruct(const stem::ode::Solution &sol, const char *so
 
     Value st = Value::structure(mr);
     st.setField(0, "solver", Value::fromString(solverName, mr));
-    st.setField(0, "x", Value::fromRow(sol.t.as_ref(), mr));
+    st.setField(0, "x", fromRow(sol.t.as_ref(), mr));
     if (np == 0u) {
         st.setField(0, "y", keel::move(yFull));
         st.setField(0, "yp", keel::move(ypFull));

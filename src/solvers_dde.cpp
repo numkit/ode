@@ -5,6 +5,7 @@
 #include <keel/array.h>
 #include <stem/ode.h>
 #include <numkit/ode.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::ode {
 
@@ -81,7 +82,7 @@ Value dde23(const Value &ddefun, const Value &lagsVal, const Value &history,
         keel::Array<Value> a(sa);
         a.reserve(3u + extra.size());
         a.push_back(Value::scalar(t, mr));
-        a.push_back(Value::fromCol(y, mr));
+        a.push_back(fromCol(y, mr));
         a.push_back(keel::move(zVal));
         a.append(extra);
         const Value r = ctx->callFunctionHandle(fn, a.as_ref());

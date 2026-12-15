@@ -15,6 +15,7 @@
 #include <numkit/ode.hpp>
 #include <numkit/sys/plugin.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::ode {
 
@@ -137,7 +138,7 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
 
     auto events_bridge = [&](keel::f64 t, keel::ArrayRef<keel::f64> y,
                              stem::ode::EventSink &sink) -> bool {
-        fillEventSink(solver, O.events_fn, t, Value::fromCol(y, mr), ctx, sink, mr);
+        fillEventSink(solver, O.events_fn, t, fromCol(y, mr), ctx, sink, mr);
         return true;
     };
     if (!O.events_fn.isEmpty()) {
@@ -201,7 +202,7 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
                           keel::MutArrayRef<keel::f64> dydt) -> bool {
         const keel::usize dim = y.size();
         Value tv = Value::scalar(t, mr);
-        Value yv = Value::fromCol(y, mr);
+        Value yv = fromCol(y, mr);
         keel::StaticArray<Value, 2> args_buf{tv, yv};
         Value out_buf;
         rhs(keel::ArrayRef<Value>(args_buf.data(), 2), keel::MutArrayRef<Value>(&out_buf, 1), mr);
@@ -284,21 +285,21 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
         return;
     }
     const keel::usize m = sol.num_points();
-    Value t_val = Value::fromCol(sol.t.as_ref(), mr);
-    Value y_val = Value::fromBuffer(Dims(m, d), sol.y.as_ref(), ValueType::DOUBLE, mr);
+    Value t_val = fromCol(sol.t.as_ref(), mr);
+    Value y_val = fromBuffer(Dims(m, d), sol.y.as_ref(), ValueType::DOUBLE, mr);
     outs[0] = keel::move(t_val);
     if (outs.size() >= 2) outs[1] = keel::move(y_val);
     if (outs.size() >= 3) {
         const keel::usize me = sol.te.size();
         outs[2] = (me == 0) ? Value::matrix(0, 1, ValueType::DOUBLE, mr)
-                            : Value::fromCol(sol.te.as_ref(), mr);
+                            : fromCol(sol.te.as_ref(), mr);
         if (outs.size() >= 4) {
             outs[3] = (me == 0) ? Value::matrix(0, d, ValueType::DOUBLE, mr)
-                                : Value::fromBuffer(Dims(me, d), sol.ye.as_ref(), ValueType::DOUBLE, mr);
+                                : fromBuffer(Dims(me, d), sol.ye.as_ref(), ValueType::DOUBLE, mr);
         }
         if (outs.size() >= 5) {
             outs[4] = (me == 0) ? Value::matrix(0, 1, ValueType::DOUBLE, mr)
-                                : Value::fromCol(sol.ie.as_ref(), mr);
+                                : fromCol(sol.ie.as_ref(), mr);
         }
     }
 }

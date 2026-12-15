@@ -11,6 +11,7 @@
 
 #include <numkit/ode.hpp>
 #include <numkit/value/error.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::ode {
 
@@ -51,7 +52,7 @@ void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
     kopts.max_consecutive_failures = 10;
 
     auto packComplexCol = [&](keel::ArrayRef<keel::f64> y) -> Value {
-        Value yv = Value::complexMatrixUninit(d, 1u, mr);
+        Value yv = createComplexMatrixUninit(d, 1u, mr);
         if (d > 0u) {
             keel::vmath::pack_complex<keel::f64>(
                 y.data(), y.data() + d, yv.complexDataMut(), d);
@@ -100,8 +101,8 @@ void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
         return;
     }
     const keel::usize m = sol.num_points();
-    Value t_val = Value::fromCol(sol.t.as_ref(), mr);
-    Value y_val = Value::complexMatrixUninit(m, d, mr);
+    Value t_val = fromCol(sol.t.as_ref(), mr);
+    Value y_val = createComplexMatrixUninit(m, d, mr);
     if (m * d > 0u) {
         keel::vmath::pack_complex<keel::f64>(
             sol.y.data(), sol.y.data() + m * d, y_val.complexDataMut(), m * d);
@@ -111,9 +112,9 @@ void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
     if (outs.size() >= 3u) {
         const keel::usize me = sol.te.size();
         outs[2] = (me == 0u) ? Value::matrix(0u, 1u, ValueType::DOUBLE, mr)
-                             : Value::fromCol(sol.te.as_ref(), mr);
+                             : fromCol(sol.te.as_ref(), mr);
         if (outs.size() >= 4u) {
-            Value ye_val = Value::complexMatrix(me, d, mr);
+            Value ye_val = createComplexMatrix(me, d, mr);
             if (me * d > 0u) {
                 keel::vmath::pack_complex<keel::f64>(
                     sol.ye.data(), sol.ye.data() + me * d, ye_val.complexDataMut(), me * d);
@@ -122,7 +123,7 @@ void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
         }
         if (outs.size() >= 5u) {
             outs[4] = (me == 0u) ? Value::matrix(0u, 1u, ValueType::DOUBLE, mr)
-                                 : Value::fromCol(sol.ie.as_ref(), mr);
+                                 : fromCol(sol.ie.as_ref(), mr);
         }
     }
 }
