@@ -44,7 +44,7 @@ inline Value resolveCallable(const Value &fn, PluginContext *ctx,
         const keel::String name = fn.toString();
         if (!name.empty()) {
             return ctx->findExternal(name.as_ref())
-                ? Value::funcHandle(name.as_ref(), mr)
+                ? numkit::fn_handle::create(name.as_ref(), mr)
                 : fn;
         }
     }
