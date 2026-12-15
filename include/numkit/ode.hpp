@@ -9,6 +9,7 @@
 
 #include <numkit/value/fn_handle.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/value_out.hpp>
 
 #ifndef NUMKIT_ODE_API
 #  if defined(_WIN32) || defined(__CYGWIN__)
