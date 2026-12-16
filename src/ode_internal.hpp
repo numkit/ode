@@ -2,6 +2,7 @@
 
 #include <keel/algo.h>
 #include <keel/error.h>
+#include <keel/ref.h>
 #include <stem/ode.h>
 
 #include <numkit/sys/plugin.hpp>
@@ -30,15 +31,15 @@ using StemOdeSolverFn = keel::Result<stem::ode::Solution> (*)(
     keel::ArrayRef<keel::f64>, const stem::ode::Options &,
     keel::Allocator *);
 
-void fillEventSink(const char *solver, const Value &events_fn,
+void fillEventSink(keel::StringRef solver, const Value &events_fn,
                    keel::f64 t, const Value &yv, PluginContext *ctx,
                    stem::ode::EventSink &sink, keel::Allocator *mr);
 
-[[noreturn]] void throwSolverError(const char *solver, keel::ErrorCode code,
+[[noreturn]] void throwSolverError(keel::StringRef solver, keel::ErrorCode code,
                                    keel::i32 max_steps);
 
 inline Value resolveCallable(const Value &fn, PluginContext *ctx,
-                             const char *caller, keel::Allocator *&mr)
+                             keel::StringRef caller, keel::Allocator *&mr)
 {
     PluginContext::requireContext(ctx, caller, mr);
     if (fn.isFuncHandle()) return fn;
@@ -84,7 +85,7 @@ inline Value transposeValueToColMajorMat(const Value &matDxM, keel::usize d, kee
     return Value();
 }
 
-inline Value makeOdeSolStruct(const stem::ode::Solution &sol, const char *solverName,
+inline Value makeOdeSolStruct(const stem::ode::Solution &sol, keel::StringRef solverName,
                               keel::Allocator *mr)
 {
     const keel::usize m = sol.num_points();
@@ -104,7 +105,7 @@ inline Value makeOdeSolStruct(const stem::ode::Solution &sol, const char *solver
     return st;
 }
 
-void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
+void runOdeComplex(StemOdeSolverFn solver_fn, keel::StringRef solver,
                    FnHandle rhs, keel::ArrayRef<keel::f64> ts,
                    const Value &y0, keel::f64 rel_tol,
                    keel::ArrayRef<keel::f64> abs_tol,
@@ -112,15 +113,15 @@ void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
                    const Value &events_fn, PluginContext *ctx,
                    keel::MutArrayRef<Value> outs, keel::Allocator *mr);
 
-void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
+void runOde(StemOdeSolverFn solver_fn, keel::StringRef solver, keel::i32 refine_default,
             FnHandle rhs, const Value &tspan, const Value &y0, const Value &opts,
             PluginContext *ctx, keel::MutArrayRef<Value> outs, keel::Allocator *mr);
 
-void runOdeCtx(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
+void runOdeCtx(StemOdeSolverFn solver_fn, keel::StringRef solver, keel::i32 refine_default,
                const Value &rhs, const Value &tspan, const Value &y0, const Value &opts,
                PluginContext *ctx, keel::MutArrayRef<Value> outs, keel::Allocator *mr);
 
-void runOdeCtxOpts(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
+void runOdeCtxOpts(StemOdeSolverFn solver_fn, keel::StringRef solver, keel::i32 refine_default,
                    const Value &rhs, const Value &tspan, const Value &y0,
                    keel::ArrayRef<Value> opts, PluginContext *ctx,
                    keel::MutArrayRef<Value> outs, keel::Allocator *mr);

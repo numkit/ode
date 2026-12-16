@@ -21,7 +21,7 @@ OdeOpts readOpts(const Value &opts, keel::i32 refine_default)
     OdeOpts o;
     o.refine = refine_default;
     if (opts.isEmpty() || !opts.isStruct()) return o;
-    auto getDouble = [&](const char *name, keel::f64 def) -> keel::f64 {
+    auto getDouble = [&](keel::StringRef name, keel::f64 def) -> keel::f64 {
         if (structs::hasField(opts, name)) {
             const Value &v = structs::field(opts, name);
             if (!v.isEmpty()) return v.toScalar();
@@ -68,26 +68,24 @@ OdeOpts readOpts(const Value &opts, keel::i32 refine_default)
 
 namespace {
 
-const char *const kOptionNames[] = {
+constexpr keel::StringRef kOptionNames[] = {
     "AbsTol", "BDF", "Events", "InitialSlope", "InitialStep",
     "Jacobian", "JPattern", "Mass", "MassSingular", "MaxOrder",
     "MaxStep", "MStateDependence", "MvPattern", "NonNegative",
     "NormControl", "OutputFcn", "OutputSel", "Refine", "RelTol",
     "Stats", "Vectorized",
 };
-constexpr keel::usize kNumOptions = sizeof(kOptionNames) / sizeof(kOptionNames[0]);
+constexpr keel::ArrayRef<keel::StringRef> kOptionNameRefs(kOptionNames);
 
-const char *canonicalName(keel::StringRef raw)
+keel::StringRef canonicalName(keel::StringRef raw)
 {
-    const auto hit = argcheck::resolveExactChoice(
-        raw, keel::ArrayRef<const char *const>(kOptionNames, kNumOptions));
-    return hit ? kOptionNames[*hit] : nullptr;
+    const auto hit = argcheck::resolveExactChoice(raw, kOptionNameRefs);
+    return hit ? kOptionNames[*hit] : keel::StringRef{};
 }
 
 Value defaultStruct(keel::Allocator *mr)
 {
-    return structs::createWithFields(
-        keel::ArrayRef<const char *const>(kOptionNames, kNumOptions), Value::Empty, mr);
+    return structs::createWithFields(kOptionNameRefs, Value::Empty, mr);
 }
 
 } // namespace
@@ -97,11 +95,11 @@ Value odeset(keel::ArrayRef<Value> args, keel::Allocator *mr)
     Value out = defaultStruct(mr);
     argcheck::ArgParser parser(args, "odeset", 1u);
     parser.consumeLeadingStructs([&](const Value &src) {
-        structs::mergeFields(out, src, keel::ArrayRef<const char *const>(kOptionNames, kNumOptions), false);
+        structs::mergeFields(out, src, kOptionNameRefs, false);
     });
     parser.forEachRawNvPair([&](keel::StringRef raw, const Value &val) {
-        const char *name = canonicalName(raw);
-        if (!name) {
+        const keel::StringRef name = canonicalName(raw);
+        if (name.empty()) {
             throw Error(keel::format("odeset: unknown option '{}'", raw),
                         0, 0, "odeset", "", "numkit:odeset:badName");
         }
@@ -139,8 +137,7 @@ Value odeget(const Value &opts, const Value &name, const Value &default_v, keel:
     }
 
     keel::usize hit = 0u;
-    const auto status = argcheck::resolvePrefixChoice(
-        rawRef, keel::ArrayRef<const char *const>(kOptionNames, kNumOptions), hit);
+    const auto status = argcheck::resolvePrefixChoice(rawRef, kOptionNameRefs, hit);
     if (status == argcheck::PrefixMatchStatus::NoMatch) {
         throw Error(keel::format("odeget: unrecognized option name '{}'.", rawRef),
                     0, 0, "odeget", "", "numkit:odeget:invalidName");

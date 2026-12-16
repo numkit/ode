@@ -3,6 +3,7 @@
 #include <keel/algo.h>
 #include <keel/arena.h>
 #include <keel/array.h>
+#include <keel/ref.h>
 #include <stem/ode.h>
 #include <numkit/ode.hpp>
 #include <numkit/value/value_factory.hpp>
@@ -17,7 +18,7 @@ Value solveBvpCore(bool isBvp5c, const Value &odefun, const Value &bcfun,
                    const Value &solinit, keel::ArrayRef<Value> opts,
                    PluginContext *ctx, keel::Allocator *mr)
 {
-    const char *who = isBvp5c ? "bvp5c" : "bvp4c";
+    const keel::StringRef who = isBvp5c ? keel::StringRef("bvp5c") : keel::StringRef("bvp4c");
     PluginContext::requireContext(ctx, who, mr);
     const Value odeFnVal = detail::resolveCallable(odefun, ctx, who, mr);
     const Value bcFnVal = detail::resolveCallable(bcfun, ctx, who, mr);

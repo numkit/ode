@@ -22,7 +22,7 @@ namespace numkit::ode {
 
 namespace detail {
 
-void fillEventSink(const char *solver, const Value &events_fn,
+void fillEventSink(keel::StringRef solver, const Value &events_fn,
                    keel::f64 t, const Value &yv, PluginContext *ctx,
                    stem::ode::EventSink &sink, keel::Allocator *mr)
 {
@@ -66,7 +66,7 @@ void fillEventSink(const char *solver, const Value &events_fn,
     }
 }
 
-[[noreturn]] void throwSolverError(const char *solver, keel::ErrorCode code,
+[[noreturn]] void throwSolverError(keel::StringRef solver, keel::ErrorCode code,
                                    keel::i32 max_steps)
 {
     switch (code) {
@@ -82,7 +82,7 @@ void fillEventSink(const char *solver, const Value &events_fn,
     }
 }
 
-void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
+void runOde(StemOdeSolverFn solver_fn, keel::StringRef solver, keel::i32 refine_default,
             FnHandle rhs, const Value &tspan, const Value &y0, const Value &opts,
             PluginContext *ctx, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
@@ -305,7 +305,7 @@ void runOde(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_defa
     }
 }
 
-void runOdeCtx(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
+void runOdeCtx(StemOdeSolverFn solver_fn, keel::StringRef solver, keel::i32 refine_default,
                const Value &rhs, const Value &tspan, const Value &y0, const Value &opts,
                PluginContext *ctx, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
@@ -314,7 +314,7 @@ void runOdeCtx(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_d
                   ctx, outs, mr);
 }
 
-void runOdeCtxOpts(StemOdeSolverFn solver_fn, const char *solver, keel::i32 refine_default,
+void runOdeCtxOpts(StemOdeSolverFn solver_fn, keel::StringRef solver, keel::i32 refine_default,
                    const Value &rhs, const Value &tspan, const Value &y0,
                    keel::ArrayRef<Value> opts, PluginContext *ctx,
                    keel::MutArrayRef<Value> outs, keel::Allocator *mr)

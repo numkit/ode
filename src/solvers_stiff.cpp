@@ -5,6 +5,7 @@
 #include <keel/core.h>
 #include <keel/format.h>
 #include <keel/memory.h>
+#include <keel/ref.h>
 #include <keel/static_array.h>
 #include <keel/vmath.h>
 #include <stem/ode.h>
@@ -18,7 +19,7 @@ namespace numkit::ode {
 
 namespace detail {
 
-void runOdeComplex(StemOdeSolverFn solver_fn, const char *solver,
+void runOdeComplex(StemOdeSolverFn solver_fn, keel::StringRef solver,
                    FnHandle rhs, keel::ArrayRef<keel::f64> ts,
                    const Value &y0, keel::f64 rel_tol,
                    keel::ArrayRef<keel::f64> abs_tol,

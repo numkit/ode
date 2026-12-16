@@ -129,7 +129,7 @@ inline void buildBvpInitGrid(const Value &x, const Value &yinit, const Value &pa
     }
 }
 
-inline Value buildBvpResultStruct(const stem::ode::Solution &sol, const char *solverName,
+inline Value buildBvpResultStruct(const stem::ode::Solution &sol, keel::StringRef solverName,
                                   keel::usize dOrig, keel::usize np, keel::Allocator *mr)
 {
     const keel::usize m = sol.num_points();
