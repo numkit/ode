@@ -60,8 +60,8 @@ TEST(OdeCppApi, OdesetAndOdegetRoundTrip)
     EXPECT_NEAR(ode::odeget(opts, Value::fromString("Abs")).toScalar(), 1e-9, 1e-15);
     EXPECT_NEAR(ode::odeget(opts, Value::fromString("MaxStep"), Value::scalar(0.25)).toScalar(), 0.25, 1e-15);
     EXPECT_TRUE(ode::odeget(Value::Empty, Value::fromString("RelTol"), Value::Empty).isEmpty());
-    EXPECT_THROW(ode::odeget(opts, Value::fromString("Max")), Error); // ambiguous MaxOrder/MaxStep
-    EXPECT_THROW(ode::odeget(opts, Value::fromString("bogus")), Error);
+    EXPECT_THROW(keel::discard(ode::odeget(opts, Value::fromString("Max"))), Error); // ambiguous MaxOrder/MaxStep
+    EXPECT_THROW(keel::discard(ode::odeget(opts, Value::fromString("bogus"))), Error);
 }
 
 TEST(OdeCppApi, Ode45ExponentialDecayFnHandle)

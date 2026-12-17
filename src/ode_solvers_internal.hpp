@@ -17,6 +17,7 @@ namespace numkit::ode::detail {
 
 inline void readVecDoubles(const Value &v, keel::Array<keel::f64> &out, keel::Allocator *mr)
 {
+    keel::unused(mr);
     const keel::usize n = v.numel();
     out.resize(n);
     if (n > 0u) numkit::coerce::copyAsDouble(v, out.data());
